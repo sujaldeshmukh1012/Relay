@@ -1,49 +1,74 @@
-# RELAY Core Standards Package
+# RELAY
 
-Status: **RELAY Core v1.0.0 specification release candidate**  
-Protocol target: **RELAY/1.0**  
-Normative language: **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT**, and **MAY** are interpreted as in RFC 2119/RFC 8174.
+**RELAY is an offline-first infrastructure for exchanging signed data objects between nearby devices and letting each device independently verify whether a decision is supported by the evidence it holds. It needs no internet, no server and no cloud service.**
 
-This repository defines the implementation-independent RELAY protocol. It deliberately contains no iOS, Android, ESP32, UI, or application source code. Independent implementations conform by producing the same bytes and observable behavior, not by sharing a runtime library.
+Status: specification **v1.0.0 frozen** (`core/`). Reference implementations are **in progress**. Nothing here has passed physical interoperability testing, independent security review or research validation. See [Status](#status) for exactly what exists.
 
-## Document set
+## What RELAY is, precisely
 
-1. [Architecture](spec/01-architecture.md)
-2. [Protocol](spec/02-protocol.md)
-3. [Wire Format](spec/03-wire-format.md)
-4. [Fabric](spec/04-fabric.md)
-5. [PROSP](spec/05-prosp.md)
-6. [Identity and Security](spec/06-identity-security.md)
-7. [Intelligence](spec/07-intelligence.md)
-8. [Embedded Profile](spec/08-embedded-profile.md)
-9. [Platform Integration Contract](spec/09-platform-integration.md)
-10. [Conformance Suite](spec/10-conformance.md)
-11. [Research Methodology](spec/11-research-methodology.md)
-12. [Implementation Readiness Checklist](spec/12-readiness-checklist.md)
+RELAY is a protocol stack plus a deterministic verification model. The two parts work together.
 
-Machine-readable registries live in `registry/`. Conformance scenarios and vectors live in `conformance/`.
+### 1. Transport and storage: store-carry-forward object exchange
 
-Release-facing documents: [Implementation Guide](IMPLEMENTATION_GUIDE.md), [Protocol Constants](PROTOCOL_CONSTANTS.md), [Conformance Checklist](CONFORMANCE_CHECKLIST.md), [Platform Requirements](PLATFORM_REQUIREMENTS.md), [Architecture Audit](ARCHITECTURE_AUDIT.md), and [Known Limitations](KNOWN_LIMITATIONS.md).
+- **Objects** are small (≤ 4096 bytes) immutable records encoded as deterministic CBOR (RFC 8949 §4.2.1). An object's identity is `SHA-256` of its canonical bytes, so the same object has the same ID on every device, on every transport, forever.
+- Every object is signed with **COSE_Sign1 / ES256 (P-256)**. A device's identity is the SHA-256 of its public COSE key. Devices mutually authenticate with a challenge-response bound to the session transcript, and are authorized by a signed workspace membership credential.
+- **Fabric** moves objects over Bluetooth Low Energy. Objects are split into 64-byte fragments with CRC-32C and SHA-256 integrity, carried in a 5-byte BLE segmentation layer so no MTU assumption is needed. Receivers grant byte credit (flow control), checkpoint durable progress and resume interrupted transfers.
+- A receiver **persists an object before it acknowledges it** (`DURABLY_STORED`). A phone can hand an object to an ESP32, disconnect, and the ESP32 keeps it, survives a reboot, and later passes it on to another device. That is store-carry-forward: data moves as devices happen to meet.
+- Relay acknowledgment ("a device stored it") is always distinct from destination acknowledgment ("the intended recipient applied it").
 
-## Normative precedence
+### 2. PROSP: portable, deterministic verification
 
-If documents disagree, precedence is: Protocol Constants; registry files; Wire Format; PROSP; Identity and Security; Protocol; Fabric; Embedded Profile; Platform Integration Contract; Architecture. A contradiction is a specification defect and MUST be reported rather than guessed around.
+PROSP answers: *given this contract and this evidence, is the decision supported?*
 
-## v1 profile summary
+- A **mission contract** is an immutable signed object holding a bounded logical expression over fixed operators (AND, OR, NOT, comparisons, THRESHOLD, PRESENT, FRESH, AUTH_SOURCE, COVERED, BLOCK).
+- **Evidence atoms** are signed observations (source, predicate, value, epoch). **Coverage attestations** say what a source has looked at, so absence of evidence is never treated as a negative unless coverage is closed. **Invalidations** retract specific evidence.
+- Evaluation is a **pure function**: identical contract + evidence set + context gives byte-identical results on iOS, Android and ESP32, regardless of arrival order. Results are one of `SUPPORTED, BLOCKED, INCOMPLETE, CONFLICTED, STALE, UNSUPPORTED, INVALID`.
+- A device with partial evidence produces a **residual proof capsule**: the contract with satisfied obligations reduced away. Another device can **independently recompute** that reduction from the original contract and the cited evidence, and never has to trust a claimed result. Capsules from different devices **merge by set union** of evidence, so disconnected parties converge.
+- Authorized **invalidation** reopens only the obligations that depended on the retracted evidence.
+- AI is optional and never authoritative: model output is *candidate* evidence and cannot satisfy an expression until a human or authorized process validates it into a normal evidence atom.
 
-- Canonical representation: deterministic CBOR per RFC 8949 §4.2.
-- Object digest: SHA-256 over canonical immutable object content.
-- Object signatures: COSE_Sign1, ES256, P-256.
-- Device identifier: SHA-256 of the canonical COSE_Key public key.
-- First-release profile: MIP-1 Verification Participant on all three reference platforms.
-- Minimum logical object size: 4096 bytes.
-- Mandatory transport path: iOS/Android BLE central to ESP32 BLE peripheral. QR, file and Wi-Fi are capability-advertised options.
-- Verification is deterministic and bounded. AI output is never authoritative protocol state.
+### What the smallest compatible device must do (MIP-1)
 
-## Release qualification
+Minimal Interoperability Profile 1 requires every participant (iOS, Android, ESP32) to implement deterministic CBOR, SHA-256, HMAC-SHA-256, ES256, mutual authentication, the BLE Fabric profile, transactional storage, exact inventories and the full bounded PROSP evaluator (128 nodes, depth 16, 32 obligations). Topology: **iOS and Android are BLE centrals; ESP32 is the BLE peripheral.** Phone-to-phone BLE, QR, file containers, Wi-Fi, AI and Firebase are optional or experimental and not needed for MIP-1.
 
-The specification is frozen for independent implementation. This does not claim deployed interoperability, benchmark performance, formal verification, novelty, patentability, confidentiality, or production security review. Implementations claim conformance only after passing the frozen vectors and behavioral suite.
+### What RELAY is not
+
+No confidentiality (v1 authenticates and signs; it does not encrypt payloads). No consensus or Byzantine fault tolerance: a compromised authorized source can sign false evidence. Signatures prove origin, not physical truth. No exactly-once or guaranteed delivery. No global revocation freshness while partitioned. No automatic mesh routing in v1. Full list: [core/KNOWN_LIMITATIONS.md](core/KNOWN_LIMITATIONS.md).
+
+## Repository layout
+
+```
+core/         Frozen v1.0.0 specification, registries, golden vectors (READ-ONLY for implementers)
+ios/          Swift implementation (CryptoKit, CoreBluetooth, SwiftUI)
+android/      Kotlin implementation (assigned to a separate developer; not in this tree yet)
+embedded/     C implementation for ESP32 (ESP-IDF, NimBLE, mbedTLS) + host-testable core
+conformance/  Recorded cross-platform test results (never fabricated)
+benchmarks/   Research experiments
+firebase/     Optional cloud/AI infrastructure; never a protocol dependency
+demo/         Demonstration assets
+ISSUES.md     Specification ambiguities found by implementers
+```
+
+Start reading at [core/README.md](core/README.md), then [core/PROTOCOL_CONSTANTS.md](core/PROTOCOL_CONSTANTS.md) (the single normative registry) and [core/IMPLEMENTATION_GUIDE.md](core/IMPLEMENTATION_GUIDE.md).
+
+## Status
+
+| Item | State |
+|---|---|
+| Specification v1.0.0 (`core/`) | Frozen; golden vectors verified by an independent script (`python3 -I core/conformance/verify_vectors.py`, needs only Python 3 + OpenSSL) |
+| iOS implementation | In progress; see [ios/](ios/) |
+| ESP32 implementation | In progress; see [embedded/](embedded/) |
+| Android implementation | Not in this repo yet |
+| Physical interoperability | **Not tested** |
+| Independent security review | **Not done** |
+| Firebase hybrid AI | Not validated |
+
+Per-platform status files record what has actually been run. Test categories (unit, golden-vector, simulated transport, physical BLE, cross-platform, Firebase inference) are reported separately and one is never evidence for another.
+
+## Rules for implementers
+
+`core/` is read-only. If the spec is ambiguous or contradictory, add an entry to [ISSUES.md](ISSUES.md) with the exact reference, affected behavior and a proposed resolution; do not invent platform-specific behavior or wire formats.
 
 ## License
 
-Proprietary. All rights reserved. See [LICENSE](LICENSE).
+Proprietary. All rights reserved. See [LICENSE](LICENSE). The repository is private until intellectual-property disclosure considerations are resolved.
