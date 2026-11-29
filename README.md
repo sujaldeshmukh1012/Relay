@@ -43,3 +43,7 @@ If documents disagree, precedence is: Protocol Constants; registry files; Wire F
 ## Release qualification
 
 The specification is frozen for independent implementation. This does not claim deployed interoperability, benchmark performance, formal verification, novelty, patentability, confidentiality, or production security review. Implementations claim conformance only after passing the frozen vectors and behavioral suite.
+
+## License
+
+Proprietary. All rights reserved. See [LICENSE](LICENSE).

@@ -1,4 +1,4 @@
-# secrets / generated key material
+# --- Secrets / key material ---
 *.pem
 *.key
 *.der
@@ -6,10 +6,67 @@
 *.pfx
 *.jks
 *.keystore
+*.mobileprovision
+*.cer
+*.p8
 .env
 .env.*
+!.env.example
 secrets/
 credentials*.json
-# OS/editor
+serviceAccount*.json
+service-account*.json
+google-services.json
+GoogleService-Info.plist
+firebase-adminsdk*.json
+.firebase/
+.firebaserc.local
+local.properties
+
+# --- OS / editors ---
 .DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# --- Python ---
 __pycache__/
+*.pyc
+.venv/
+venv/
+
+# --- Node / web ---
+node_modules/
+dist/
+.next/
+coverage/
+
+# --- iOS / Xcode ---
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+Pods/
+
+# --- Android / Gradle ---
+.gradle/
+*.apk
+*.aab
+*.iml
+captures/
+.cxx/
+
+# --- ESP32 / PlatformIO / ESP-IDF ---
+.pio/
+managed_components/
+sdkconfig.old
+*.elf
+*.bin
+!conformance/**/*.bin
+
+# --- Logs / temp ---
+*.log
+tmp/
+.claude/
