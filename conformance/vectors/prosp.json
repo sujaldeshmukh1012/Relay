@@ -1,0 +1,459 @@
+{
+  "id": "prosp-semantics-001",
+  "value_codes": {
+    "FALSE": 0,
+    "TRUE": 1,
+    "UNKNOWN": 2,
+    "CONFLICT": 3,
+    "STALE": 4,
+    "UNSUPPORTED": 5,
+    "INVALID": 6
+  },
+  "and_precedence_high_to_low": [
+    6,
+    3,
+    5,
+    0,
+    4,
+    2,
+    1
+  ],
+  "or_precedence_high_to_low": [
+    6,
+    3,
+    5,
+    1,
+    4,
+    2,
+    0
+  ],
+  "cases": [
+    {
+      "operator": "AND",
+      "inputs": [
+        1,
+        1
+      ],
+      "expected": 1
+    },
+    {
+      "operator": "AND",
+      "inputs": [
+        0,
+        2
+      ],
+      "expected": 0
+    },
+    {
+      "operator": "AND",
+      "inputs": [
+        0,
+        3
+      ],
+      "expected": 3
+    },
+    {
+      "operator": "AND",
+      "inputs": [
+        1,
+        4
+      ],
+      "expected": 4
+    },
+    {
+      "operator": "AND",
+      "inputs": [
+        0,
+        5
+      ],
+      "expected": 5
+    },
+    {
+      "operator": "AND",
+      "inputs": [
+        0,
+        6
+      ],
+      "expected": 6
+    },
+    {
+      "operator": "OR",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": 0
+    },
+    {
+      "operator": "OR",
+      "inputs": [
+        1,
+        2
+      ],
+      "expected": 1
+    },
+    {
+      "operator": "OR",
+      "inputs": [
+        1,
+        3
+      ],
+      "expected": 3
+    },
+    {
+      "operator": "OR",
+      "inputs": [
+        0,
+        4
+      ],
+      "expected": 4
+    },
+    {
+      "operator": "OR",
+      "inputs": [
+        1,
+        5
+      ],
+      "expected": 5
+    },
+    {
+      "operator": "OR",
+      "inputs": [
+        1,
+        6
+      ],
+      "expected": 6
+    },
+    {
+      "operator": "NOT_CLOSED",
+      "inputs": [
+        1
+      ],
+      "expected": 0
+    },
+    {
+      "operator": "NOT_CLOSED",
+      "inputs": [
+        2
+      ],
+      "expected": 2
+    },
+    {
+      "operator": "THRESHOLD",
+      "k": 2,
+      "inputs": [
+        1,
+        1,
+        2
+      ],
+      "expected": 1
+    },
+    {
+      "operator": "THRESHOLD",
+      "k": 2,
+      "inputs": [
+        0,
+        0,
+        2
+      ],
+      "expected": 0
+    },
+    {
+      "operator": "THRESHOLD",
+      "k": 2,
+      "inputs": [
+        1,
+        2,
+        4
+      ],
+      "expected": 4
+    },
+    {
+      "operator": "BLOCK",
+      "inputs": [
+        1
+      ],
+      "expected": 0
+    },
+    {
+      "operator": "BLOCK",
+      "inputs": [
+        0
+      ],
+      "expected": 1
+    },
+    {
+      "operator": "BLOCK",
+      "inputs": [
+        3
+      ],
+      "expected": 3
+    },
+    {
+      "operator": "EQ",
+      "left": [
+        1,
+        5
+      ],
+      "right": [
+        1,
+        5
+      ],
+      "unit": 2,
+      "expected": 1
+    },
+    {
+      "operator": "NE",
+      "left": [
+        1,
+        5
+      ],
+      "right": [
+        1,
+        6
+      ],
+      "unit": 2,
+      "expected": 1
+    },
+    {
+      "operator": "LT",
+      "left": [
+        1,
+        5
+      ],
+      "right": [
+        1,
+        6
+      ],
+      "unit": 2,
+      "expected": 1
+    },
+    {
+      "operator": "LE",
+      "left": [
+        1,
+        5
+      ],
+      "right": [
+        1,
+        5
+      ],
+      "unit": 2,
+      "expected": 1
+    },
+    {
+      "operator": "GT",
+      "left": [
+        1,
+        6
+      ],
+      "right": [
+        1,
+        5
+      ],
+      "unit": 2,
+      "expected": 1
+    },
+    {
+      "operator": "GE",
+      "left": [
+        1,
+        5
+      ],
+      "right": [
+        1,
+        5
+      ],
+      "unit": 2,
+      "expected": 1
+    },
+    {
+      "operator": "EQ",
+      "left": [
+        1,
+        5
+      ],
+      "right": [
+        1,
+        5
+      ],
+      "left_unit": 2,
+      "right_unit": 4,
+      "expected": 6
+    },
+    {
+      "operator": "PRESENT",
+      "evidence_count": 1,
+      "expected": 1
+    },
+    {
+      "operator": "PRESENT",
+      "evidence_count": 0,
+      "closed_coverage": false,
+      "expected": 2
+    },
+    {
+      "operator": "PRESENT",
+      "evidence_count": 0,
+      "closed_coverage": true,
+      "expected": 0
+    },
+    {
+      "operator": "FRESH",
+      "evaluation": 150,
+      "observation": 100,
+      "max_age": 60,
+      "confidence_ok": true,
+      "expected": 1
+    },
+    {
+      "operator": "FRESH",
+      "evaluation": 200,
+      "observation": 100,
+      "max_age": 60,
+      "confidence_ok": true,
+      "expected": 4
+    },
+    {
+      "operator": "FRESH",
+      "evaluation": 100,
+      "observation": 150,
+      "max_age": 60,
+      "confidence_ok": true,
+      "expected": 6
+    },
+    {
+      "operator": "AUTH_SOURCE",
+      "has_value": true,
+      "role_present": true,
+      "expected": 1
+    },
+    {
+      "operator": "AUTH_SOURCE",
+      "has_value": true,
+      "role_present": false,
+      "expected": 0
+    },
+    {
+      "operator": "AUTH_SOURCE",
+      "has_value": false,
+      "expected": 2
+    },
+    {
+      "operator": "COVERED",
+      "applicable": true,
+      "gap_free": true,
+      "expected": 1
+    },
+    {
+      "operator": "COVERED",
+      "applicable": true,
+      "gap_free": false,
+      "expected": 0
+    },
+    {
+      "operator": "COVERED",
+      "applicable": false,
+      "expected": 2
+    },
+    {
+      "operator": "EQ",
+      "left_state": "CONFLICT",
+      "right": [
+        1,
+        5
+      ],
+      "expected": 3
+    },
+    {
+      "operator": "EQ",
+      "left_state": "UNKNOWN",
+      "right": [
+        1,
+        5
+      ],
+      "expected": 2
+    },
+    {
+      "operator": "LT",
+      "left": [
+        0,
+        true
+      ],
+      "right": [
+        0,
+        false
+      ],
+      "unit": 1,
+      "expected": 6
+    },
+    {
+      "operator": "LT",
+      "left": [
+        2,
+        [
+          15,
+          -1
+        ]
+      ],
+      "right": [
+        2,
+        [
+          1,
+          0
+        ]
+      ],
+      "unit": 2,
+      "note": "fixed-point 1.5 vs 1 compares as rationals: 1.5<1 is FALSE",
+      "expected": 0
+    },
+    {
+      "operator": "PRESENT",
+      "evidence_count": 2,
+      "selector_resolution": "CONFLICT",
+      "expected": 3
+    },
+    {
+      "operator": "FRESH",
+      "evaluation": 150,
+      "observation": 100,
+      "max_age": 60,
+      "confidence_ok": true,
+      "note": "atom dated after evaluation epoch stays admissible; only FRESH judges it",
+      "expected": 1
+    }
+  ],
+  "merge_properties": [
+    "idempotent",
+    "commutative",
+    "associative_for_identical_contract_and_context"
+  ],
+  "merge_example": {
+    "a": [
+      "00",
+      "02"
+    ],
+    "b": [
+      "01",
+      "02"
+    ],
+    "expected_union": [
+      "00",
+      "01",
+      "02"
+    ]
+  },
+  "invalidation_example": {
+    "active_before": [
+      "aa",
+      "bb"
+    ],
+    "targets": [
+      "aa"
+    ],
+    "active_after": [
+      "bb"
+    ]
+  },
+  "invalidation_rule": "any_valid_applicable_invalidation_makes_target_inactive"
+}

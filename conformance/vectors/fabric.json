@@ -1,0 +1,35 @@
+{
+  "id": "fabric-frame-001",
+  "record_reference": "canonical-cose-001",
+  "session_id_hex": "fdeab9ac",
+  "transfer_id_hex": "e34c2abe1854a0c8908a99f49277d4bb",
+  "header_without_crc_hex": "524c0101fdeab9ace34c2abe1854a0c8908a99f49277d4bb734910fa1a76f2e6fc9433fea8fdf1bb4cb6a1e51ee7579aa49b464bbdacfb6200000115000000000040",
+  "header_crc32c_hex": "13b19d55",
+  "payload_hex": "a2005820734910fa1a76f2e6fc9433fea8fdf1bb4cb6a1e51ee7579aa49b464bbdacfb620158ee84583ea3012603766170706c69636174696f6e2f72656c6179",
+  "payload_sha256_hex": "e08b65c1d54dcd0b36f54228a14e88650cd9af52773c44ae4dd239d5a05512a1",
+  "frame_hex": "524c0101fdeab9ace34c2abe1854a0c8908a99f49277d4bb734910fa1a76f2e6fc9433fea8fdf1bb4cb6a1e51ee7579aa49b464bbdacfb620000011500000000004013b19d55a2005820734910fa1a76f2e6fc9433fea8fdf1bb4cb6a1e51ee7579aa49b464bbdacfb620158ee84583ea3012603766170706c69636174696f6e2f72656c6179e08b65c1d54dcd0b36f54228a14e88650cd9af52773c44ae4dd239d5a05512a1",
+  "frame_length": 166,
+  "resume_trace": {
+    "durably_received_range": [0, 64],
+    "request_contiguous_offset": 64,
+    "next_initial_offset": 64,
+    "duplicate_frame_offset_0_consumes_credit": false,
+    "power_loss_before_checkpoint_reports_offset": 0,
+    "power_loss_after_checkpoint_reports_offset": 64
+  },
+  "att_value_length": 20,
+  "ble_segments_hex": [
+    "010000000c524c0101fdeab9ace34c2abe1854a0",
+    "000000010cc8908a99f49277d4bb734910fa1a76",
+    "000000020cf2e6fc9433fea8fdf1bb4cb6a1e51e",
+    "000000030ce7579aa49b464bbdacfb6200000115",
+    "000000040c00000000004013b19d55a200582073",
+    "000000050c4910fa1a76f2e6fc9433fea8fdf1bb",
+    "000000060c4cb6a1e51ee7579aa49b464bbdacfb",
+    "000000070c620158ee84583ea301260376617070",
+    "000000080c6c69636174696f6e2f72656c6179e0",
+    "000000090c8b65c1d54dcd0b36f54228a14e8865",
+    "0000000a0c0cd9af52773c44ae4dd239d5a05512",
+    "0200000b0ca1"
+  ]
+}

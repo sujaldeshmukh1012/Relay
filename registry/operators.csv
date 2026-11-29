@@ -1,0 +1,17 @@
+id,symbol,argument_count_excluding_operator_and_node_id,mandatory,notes
+0,CONST,1,yes,"TRUE,FALSE,UNKNOWN,CONFLICT,STALE,UNSUPPORTED,INVALID"
+1,AND,2..32,yes,postorder
+2,OR,2..32,yes,postorder
+3,NOT,1,yes,closed-world leaf only
+4,EQ,2,yes,typed values
+5,NE,2,yes,typed values
+6,LT,2,yes,integer/fixed-point
+7,LE,2,yes,integer/fixed-point
+8,GT,2,yes,integer/fixed-point
+9,GE,2,yes,integer/fixed-point
+10,THRESHOLD,2..33,yes,"k then 1..32 children"
+11,PRESENT,1,yes,evidence selector
+12,FRESH,4,yes,"selector,max_age,epoch_kind,min_confidence"
+13,AUTH_SOURCE,2,yes,selector and required role
+14,COVERED,2,yes,selector and coverage scope
+15,BLOCK,1,yes,global/local per contract
