@@ -256,6 +256,12 @@ ROOT CAUSE (code): RelayBLECentral.startScan uses CBCentralManagerScanOptionAllo
 - [x] FIX DONE (Lite + main app build; RelayCore swift tests pass; NOT yet verified on devices): AllowDuplicates = true (fresh sightings keep lastSeen current) + AutoMesh safety: if peers are stale and no session for 25 s, stop/start the scan; also sync immediately after the user sends something (already: syncSoon clears cooldown)
 - [ ] Verify on devices: beacon alert reaches the phone; phone alert reaches the beacon without restarting the app
 
+### T22 [~] User: alert sent FROM THE BEACON did not reach the phone; phone -> beacon worked in ~10 s
+Board log: last session uptime 910.4-918.2 s lasted ~8 s, `stored=1` (phone->beacon), closed by the PHONE (SESSION_CLOSE, then the board terminated: reason 0x216 = local host) ~2.3 s after TRANSFERRING began; zero frames served to the phone. Session start came ~9 min after the beacon's alert (335 s) = the old stale-lastSeen bug. Evidence the phone runs an OLD build: a 6 s-from-start hang-up is the pre-49f6d0c AutoMesh rule (the fixed rule cannot close before 15 s).
+Second, independent cause: iOS Session requests wanted items sorted by (typePriority, entry priority, id) with MESSAGE class last, so a messaging phone asks for the beacon's ~25 old site checks/field reports BEFORE the alert (~1 s each).
+- [x] FIX DONE (both apps build, RelayCore tests pass, not yet verified on devices): Session.acceptedTypes (receiver-side filter on what it REQUESTS; protocol unchanged) + AppModel.wantedTypes; Lite sets {MESSAGE 768, WORKSPACE_UPDATE 770}; main app keeps everything
+- [ ] User must rebuild + reinstall Lite (the phone is on an old build) and retest both directions
+
 ### T2 [ ] Verify display touch + orientation (user to answer)
 ### T3 [ ] BLE advertising/GATT check with nRF Connect (user, 5 characteristics, UUID 7e1a0001-6d4b-4c52-8f21-52454c415931)
 ### T4 [ ] iPhone <-> ESP32 physical session (scenario core/conformance/scenarios/ios-android-esp32.md, steps 1-12 without Android)

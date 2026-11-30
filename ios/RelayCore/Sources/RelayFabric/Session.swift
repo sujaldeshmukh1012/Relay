@@ -46,6 +46,8 @@ public final class Session {
     private var peerInvComplete = false
     private var offered: Set<Data> = []
     private var offeredType: [Data: UInt16] = [:]
+    /// Receiver-side choice of what to REQUEST from a peer (nil = everything it offers). A messaging app asks only for messages and team updates.
+    public var acceptedTypes: Set<UInt16>? = nil
     private var wanted: [InventoryEntry] = []
     private var wantedIDs: Set<Data> = []
     private var rejectedIDs: Set<Data> = []
@@ -356,7 +358,7 @@ public final class Session {
     private func maybeInventoryExchanged() throws {
         guard sentInventory, peerInvComplete, state == .limitsSelected, let repo else { return }
         state = .inventoryExchanged
-        wanted = peerInvEntries.filter { !repo.contains($0.id) && !rejectedIDs.contains($0.id) && Int($0.size) <= (limits?.maxObjectRecord ?? 4096) }
+        wanted = peerInvEntries.filter { !repo.contains($0.id) && !rejectedIDs.contains($0.id) && Int($0.size) <= (limits?.maxObjectRecord ?? 4096) && (acceptedTypes?.contains($0.type) ?? true) }
             .sorted { (Session.typePriority($0.type), $0.priority, $0.id.hex) < (Session.typePriority($1.type), $1.priority, $1.id.hex) }
         try requestWanted()
     }

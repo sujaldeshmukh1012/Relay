@@ -81,6 +81,8 @@ final class AppModel: ObservableObject {
     let mesh = MeshStore()
     @Published var activity: [ActivityItem] = []
     @Published var connectedBLE: String?
+    /// Types this app asks peers for (nil = everything). RELAY Lite sets messages + team updates only.
+    var wantedTypes: Set<UInt16>? = nil
     @Published var lastSyncAt: Date?
     private var sessionRecorded = false
     private var meshObserver: AnyCancellable?
@@ -177,6 +179,7 @@ final class AppModel: ObservableObject {
         let tr = SegmentedTransport(link: central, role: .central)
         do {
             let (s, _) = try node.makeSession(role: .initiator, transport: tr)
+            s.acceptedTypes = wantedTypes
             s.onEvent = { [weak self] e in self?.handle(e) }
             session = s; sessionState = .connected
             log("link ready (ATT value length \(central.attValueLength)); starting HELLO")

@@ -1,4 +1,5 @@
 import SwiftUI
+import RelayProtocol
 
 @main
 struct RelayLiteApp: App {
@@ -8,7 +9,7 @@ struct RelayLiteApp: App {
     var body: some Scene {
         WindowGroup {
             LiteRoot().environmentObject(model).environmentObject(cloud).environmentObject(mesh).tint(Theme.accent)
-                .onAppear { model.bootstrap(); cloud.start(model); mesh.start(model) }
+                .onAppear { model.wantedTypes = [MessageType.message.rawValue, MessageType.workspaceUpdate.rawValue]; model.bootstrap(); cloud.start(model); mesh.start(model) }
         }
     }
 }
