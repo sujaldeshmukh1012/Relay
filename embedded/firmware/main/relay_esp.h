@@ -16,15 +16,23 @@ void relay_console_start(relay_node *n);
 void demo_contract_evaluate_all(relay_node *n);
 /* ---- UI-facing status snapshot (display is optional; protocol never depends on it) ---- */
 #define RELAY_UI_MAX_CONTRACTS 8
+#define RELAY_UI_MAX_MEMBERS 6
 typedef struct { uint8_t id4[4]; int8_t state; } relay_ui_contract;   /* state: -1 = not evaluated on this device, else RELAY_S_* */
+typedef struct { uint8_t id4[4]; uint32_t roles; } relay_ui_member;
 typedef struct {
   uint8_t health, session_state; bool connected, advertising, provisioned;
-  uint32_t stored, objects;                       /* stored = objects durably stored this session; objects = objects in the local store */
-  uint8_t device_id8[8];
+  uint32_t stored, rejected, objects;             /* stored/rejected = this session; objects = objects in the local store */
+  uint8_t device_id8[8], ws8[8], auth8[8], peer8[8]; bool has_peer;
+  int8_t rssi; bool rssi_ok; uint16_t att;        /* link details of the connected central */
+  uint64_t policy_epoch; uint8_t n_members; relay_ui_member members[RELAY_UI_MAX_MEMBERS];
+  uint32_t log_used, log_cap;                     /* bytes of the append-only log in use / partition size */
+  uint32_t last_stored_s;                         /* uptime (s) when an object was last stored; 0 = none since boot */
+  uint16_t n_contract, n_evidence, n_coverage, n_invalidation, n_other;
   uint8_t n_contracts; relay_ui_contract contracts[RELAY_UI_MAX_CONTRACTS];
 } relay_status_t;
 /* Builds a snapshot from the node (call from the protocol worker, or before it starts) and publishes it. */
-void relay_status_publish(relay_node *n, uint8_t session_state, bool connected, bool advertising, uint32_t stored);
+void relay_status_publish(relay_node *n, uint8_t session_state, bool connected, bool advertising, uint32_t stored, uint32_t rejected);
+void relay_status_set_link(bool has_peer, const uint8_t peer_id[32], bool rssi_ok, int rssi, uint16_t att);
 void relay_status_get(relay_status_t *out);       /* thread-safe copy, with latest verdicts applied */
 void relay_status_set_verdict(const uint8_t oid[32], uint8_t state);
 void relay_display_start(void);                   /* LCD + touch + LVGL task; returns immediately */

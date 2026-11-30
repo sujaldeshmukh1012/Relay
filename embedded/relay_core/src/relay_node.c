@@ -278,7 +278,7 @@ static bool aud_includes(const relay_env *e, const uint8_t id[32]) {
 }
 static bool store_exists(void *u, const uint8_t id[32]) { relay_node *n = u; const relay_obj_info *e = relay_store_find(&n->store, id); return e && e->state != RELAY_OS_INCOMPLETE && e->state != RELAY_OS_QUARANTINED; }
 /* ---- demo-contract evaluation support: load stored objects into PROSP structures and persist a result ---- */
-int relay_node_evaluate_contract(relay_node *n, const uint8_t cid[32], const relay_epoch *ee, uint8_t tc, relay_eval_out *out) {
+int relay_node_evaluate_contract_ex(relay_node *n, const uint8_t cid[32], const relay_epoch *ee, uint8_t tc, relay_eval_out *out, bool persist) {
   static uint8_t cbuf[RELAY_MAX_OBJECT_RECORD];
   static relay_contract k; static relay_atom atoms[RELAY_NODE_EVAL_OBJS]; static relay_cov covs[RELAY_MAX_COVERAGE]; static relay_inval invs[RELAY_MAX_INVALIDATIONS];
   static relay_member mem[RELAY_MAX_MEMBERS]; static relay_result res; static uint8_t pbuf[1024], rec[RELAY_MAX_OBJECT_RECORD];
@@ -310,7 +310,11 @@ int relay_node_evaluate_contract(relay_node *n, const uint8_t cid[32], const rel
   /* atoms must be in ascending id order */
   for (size_t i = 1; i < na; i++) for (size_t j = i; j > 0 && memcmp(atoms[j - 1].id, atoms[j].id, 32) > 0; j--) { relay_atom t = atoms[j]; atoms[j] = atoms[j - 1]; atoms[j - 1] = t; }
   relay_prosp_eval(&k, &x, &es, &res);
-  size_t pn; if ((rc = relay_encode_verification_result(&k, &x, &res, pbuf, sizeof pbuf, &pn)) != 0) return rc;
-  uint8_t roid[32]; if ((rc = relay_node_make_object(n, RELAY_MT_VERIFICATION_RESULT, pbuf, pn, NULL, roid, rec, sizeof rec, &rn)) != 0) return rc;
+  uint8_t roid[32]; memset(roid, 0, sizeof roid);
+  if (persist) {
+    size_t pn; if ((rc = relay_encode_verification_result(&k, &x, &res, pbuf, sizeof pbuf, &pn)) != 0) return rc;
+    if ((rc = relay_node_make_object(n, RELAY_MT_VERIFICATION_RESULT, pbuf, pn, NULL, roid, rec, sizeof rec, &rn)) != 0) return rc;
+  }
   memcpy(out->contract_id, cid, 32); out->state = res.state; memcpy(out->result_oid, roid, 32); return 0;
 }
+int relay_node_evaluate_contract(relay_node *n, const uint8_t cid[32], const relay_epoch *ee, uint8_t tc, relay_eval_out *out) { return relay_node_evaluate_contract_ex(n, cid, ee, tc, out, true); }

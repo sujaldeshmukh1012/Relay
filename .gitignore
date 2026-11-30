@@ -63,6 +63,9 @@ captures/
 .pio/
 managed_components/
 sdkconfig.old
+sdkconfig
+sdkconfig.*
+!sdkconfig.defaults
 *.elf
 *.bin
 !conformance/**/*.bin

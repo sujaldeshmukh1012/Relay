@@ -55,4 +55,6 @@ void relay_discovery_temp_id(const relay_identity *id, uint64_t monotonic_s, uin
 /* devices with contracts: evaluate every stored contract and persist a VERIFICATION_RESULT (demo hook support) */
 typedef struct { uint8_t contract_id[32]; uint8_t state; uint8_t result_oid[32]; } relay_eval_out;
 int relay_node_evaluate_contract(relay_node *n, const uint8_t contract_id[32], const relay_epoch *eval_epoch, uint8_t tc, relay_eval_out *out);
+/* persist=false: evaluate only (no VERIFICATION_RESULT object is created or stored; out->result_oid is zero). Bounded stores must not accumulate results. */
+int relay_node_evaluate_contract_ex(relay_node *n, const uint8_t contract_id[32], const relay_epoch *eval_epoch, uint8_t tc, relay_eval_out *out, bool persist);
 #endif

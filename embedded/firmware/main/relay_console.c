@@ -9,6 +9,12 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "sdkconfig.h"
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+#include "driver/usb_serial_jtag.h"
+#else
+#include "driver/uart.h"
+#endif
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -37,11 +43,30 @@ static void provision(const char *hex) {
   printf("relay-provision %s %d\n", rc == 0 ? "OK" : "ERR", rc);
 }
 static void console_task(void *a) {
-  static char line[3000]; print_identity();
+  /* The default UART stdin path polls the 128-byte hardware FIFO and drops long lines (the provision blob is ~1 KB), so use the driver with a real RX buffer. */
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+  usb_serial_jtag_driver_config_t uc = { .tx_buffer_size = 1024, .rx_buffer_size = 4096 }; usb_serial_jtag_driver_install(&uc);
+#else
+  uart_driver_install(UART_NUM_0, 4096, 0, 0, NULL, 0);
+#endif
+  static char line[3000]; size_t n = 0; print_identity();
   for (;;) {
-    if (!fgets(line, sizeof line, stdin)) { vTaskDelay(pdMS_TO_TICKS(100)); continue; }
-    if (!strncmp(line, "relay-provision ", 16)) provision(line + 16);
-    else if (!strncmp(line, "relay-identity", 14)) print_identity();
+    uint8_t c;
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+    int got = usb_serial_jtag_read_bytes(&c, 1, pdMS_TO_TICKS(200));
+#else
+    int got = uart_read_bytes(UART_NUM_0, &c, 1, pdMS_TO_TICKS(200));
+#endif
+    if (got != 1) continue;
+    if (c == '\r' || c == '\n') {
+      if (n) {
+        line[n] = 0;
+        if (!strncmp(line, "relay-provision ", 16)) provision(line + 16);
+        else if (!strncmp(line, "relay-identity", 14)) print_identity();
+      }
+      n = 0;
+    } else if (n < sizeof line - 1) line[n++] = (char)c;
+    else n = 0;   /* overlong line: discard */
   }
 }
 void relay_console_start(relay_node *n) { s_n = n; xTaskCreate(console_task, "relay_console", 8192, NULL, 3, NULL); (void)TAG; }

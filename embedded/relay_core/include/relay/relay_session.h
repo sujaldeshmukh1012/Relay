@@ -70,4 +70,6 @@ int  relay_link_start(relay_link *l);
 /* feed one received ATT value from characteristic ch (RELAY_CH_*). Returns 0 or a protocol error code. */
 int  relay_link_on_value(relay_link *l, int ch, const uint8_t *v, size_t n);
 void relay_link_set_att(relay_link *l, size_t att);
+/* optional printf-style debug sink; NULL = silent. Set by the firmware to see why a session check fails. Never affects the wire or results. */
+extern void (*relay_debug_hook)(const char *fmt, ...);
 #endif

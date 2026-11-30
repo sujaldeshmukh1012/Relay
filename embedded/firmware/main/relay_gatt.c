@@ -14,18 +14,23 @@
 #include "services/gatt/ble_svc_gatt.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
+#include "freertos/idf_additions.h"
+#include "esp_heap_caps.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include <string.h>
+#include <stdarg.h>
+#include <stdio.h>
 
 static const char *TAG = "relay_gatt";
 /* NimBLE wants little-endian bytes: 7e1a000N-6d4b-4c52-8f21-52454c415931 */
 #define RELAY_UUID128(n) BLE_UUID128_INIT(0x31, 0x59, 0x41, 0x4c, 0x45, 0x52, 0x21, 0x8f, 0x52, 0x4c, 0x4b, 0x6d, (n), 0x00, 0x1a, 0x7e)
 static const ble_uuid128_t u_svc = RELAY_UUID128(0x01), u_ctl = RELAY_UUID128(0x02), u_rx = RELAY_UUID128(0x03), u_tx = RELAY_UUID128(0x04), u_st = RELAY_UUID128(0x05);
 
-enum { IT_VALUE, IT_CONNECT, IT_DISCONNECT, IT_MTU, IT_TICK };
+enum { IT_VALUE, IT_CONNECT, IT_DISCONNECT, IT_MTU, IT_TICK, IT_TEST };
 typedef struct { uint8_t type, ch; uint16_t len; uint8_t d[256]; } item_t;
 
+static uint32_t s_rx_drops;
 static relay_node *s_node;
 static relay_link s_link;                          /* ~27 KB BSS */
 static QueueHandle_t s_q; static SemaphoreHandle_t s_ind_sem;
@@ -43,7 +48,9 @@ static int access_cb(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *
     uint16_t len = OS_MBUF_PKTLEN(ctxt->om), got = 0; item_t it; if (len > sizeof it.d) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
     it.type = IT_VALUE; it.ch = (uint8_t)ch; it.len = len;
     if (ble_hs_mbuf_to_flat(ctxt->om, it.d, sizeof it.d, &got) != 0 || got != len) return BLE_ATT_ERR_UNLIKELY;
-    return xQueueSend(s_q, &it, 0) == pdTRUE ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;     /* deferred processing; response is sent on return */
+    if (xQueueSend(s_q, &it, 0) == pdTRUE) return 0;                                   /* deferred processing; response is sent on return */
+    s_rx_drops++; ESP_LOGW(TAG, "RX QUEUE FULL: dropped ch=%d len=%u (total drops %u)", ch, (unsigned)len, (unsigned)s_rx_drops);
+    return BLE_ATT_ERR_INSUFFICIENT_RES;
   }
   if (ctxt->op == BLE_GATT_ACCESS_OP_READ_CHR && ch == RELAY_CH_STATUS) {
     /* current receive-credit status is only pushed by notification; a read returns an empty value until the first one */
@@ -72,20 +79,30 @@ static int emit_cb(void *u, int ch, const uint8_t *v, size_t n) {
     default: return -3;
   }
   if (ind) xSemaphoreTake(s_ind_sem, 0);
+  int64_t t0 = esp_timer_get_time();
   for (int tries = 0; tries < 100; tries++) {
     struct os_mbuf *om = ble_hs_mbuf_from_flat(v, (uint16_t)n);
     if (!om) { vTaskDelay(pdMS_TO_TICKS(10)); continue; }
     int rc = ind ? ble_gatts_indicate_custom(s_conn, h, om) : ble_gatts_notify_custom(s_conn, h, om);   /* consumes om */
-    if (rc == 0) { if (ind && xSemaphoreTake(s_ind_sem, pdMS_TO_TICKS(3000)) != pdTRUE) return -4; return 0; }
+    ESP_LOGI(TAG, "emit ch=%d len=%u ind=%d rc=%d", ch, (unsigned)n, ind, rc);
+    if (rc == 0) { if (ind && xSemaphoreTake(s_ind_sem, pdMS_TO_TICKS(3000)) != pdTRUE) { ESP_LOGW(TAG, "indication ack timeout"); return -4; } if (ind) ESP_LOGI(TAG, "indication acked after %d ms", (int)((esp_timer_get_time() - t0) / 1000)); return 0; }
     if (rc == BLE_HS_ENOMEM || rc == BLE_HS_EBUSY || rc == BLE_HS_EAGAIN) { vTaskDelay(pdMS_TO_TICKS(10)); continue; }
     return rc;
   }
+  ESP_LOGW(TAG, "emit gave up after retries (ch=%d)", ch);
+  ESP_LOGW(TAG, "emit gave up after retries (ch=%d)", ch);
   return -5;
 }
 
 static bool s_adv;                                  /* true after a successful advertise start, false while connected */
+static int s_rssi; static bool s_rssi_ok;
 static void publish_status(void) {
-  relay_status_publish(s_node, s_link.sess.state, relay_gatt_connected(), s_adv, s_link.sess.stored_count);
+  bool c = relay_gatt_connected();
+  relay_status_set_link(c && s_link.sess.state >= RELAY_SS_AUTHENTICATED, s_link.sess.peer_id, c && s_rssi_ok, s_rssi, (uint16_t)s_att);
+  relay_status_publish(s_node, s_link.sess.state, c, s_adv, s_link.sess.stored_count, s_link.sess.rejected_count);
+}
+static void read_rssi(void) {
+  int8_t r = 0; s_rssi_ok = (s_conn != BLE_HS_CONN_HANDLE_NONE && ble_gap_conn_rssi(s_conn, &r) == 0); if (s_rssi_ok) s_rssi = r;
 }
 static void relay_worker(void *arg) {
   item_t it; relay_link_io lio = { emit_cb, NULL };
@@ -94,16 +111,19 @@ static void relay_worker(void *arg) {
     switch (it.type) {
       case IT_CONNECT: relay_link_init(&s_link, s_node, true, false, s_att, &lio, mono_s()); relay_link_start(&s_link); break;
       case IT_MTU: relay_link_set_att(&s_link, it.len); break;
-      case IT_TICK: relay_session_tick(&s_link.sess); break;
+      case IT_TICK: relay_session_tick(&s_link.sess); read_rssi(); break;
+      case IT_TEST: { uint8_t d[20] = { 0 }; ESP_LOGI(TAG, "DEBUG indicate test"); emit_cb(NULL, RELAY_CH_CONTROL, d, sizeof d); break; }
       case IT_DISCONNECT: relay_session_disconnect(&s_link.sess);                                 /* partial transfers stay in the log */
 #if CONFIG_RELAY_DEMO_CONTRACT_HOOK
         demo_contract_evaluate_all(s_node);
 #endif
         break;
       case IT_VALUE: {
-        int rc = relay_link_on_value(&s_link, it.ch, it.d, it.len);
+        static uint8_t prev_state = 255; int rc = relay_link_on_value(&s_link, it.ch, it.d, it.len);
 #if CONFIG_RELAY_LOG_PROTOCOL
+        ESP_LOGI(TAG, "rx ch=%d len=%u rc=%d(%s) session_state=%d", it.ch, (unsigned)it.len, rc, rc ? relay_err_name(rc) : "ok", s_link.sess.state);
         if (rc) ESP_LOGW(TAG, "protocol error %d (%s)", rc, relay_err_name(rc));
+        if (s_link.sess.state != prev_state) { ESP_LOGI(TAG, "session state %d -> %d%s", prev_state, s_link.sess.state, s_link.sess.state == RELAY_SS_CLOSED ? " (CLOSED: local fail, peer ERROR or SESSION_CLOSE)" : ""); prev_state = s_link.sess.state; }
 #endif
         if (s_link.sess.state == RELAY_SS_CLOSED && s_conn != BLE_HS_CONN_HANDLE_NONE) ble_gap_terminate(s_conn, BLE_ERR_REM_USER_CONN_TERM);
 #if CONFIG_RELAY_DEMO_CONTRACT_HOOK
@@ -139,15 +159,25 @@ static int gap_event(struct ble_gap_event *ev, void *arg) {
       s_conn = ev->connect.conn_handle; s_adv = false; s_att = 20; s_sub_ctl_ind = s_sub_tx_notify = s_sub_st_notify = false; s_seen_stored = 0;
       it.type = IT_CONNECT; xQueueSend(s_q, &it, 0); break;
     case BLE_GAP_EVENT_DISCONNECT:
+      ESP_LOGW(TAG, "DISCONNECT reason=%d (0x%x) session_state=%d stored=%u", ev->disconnect.reason, (unsigned)ev->disconnect.reason, s_link.sess.state, (unsigned)s_link.sess.stored_count);
       s_conn = BLE_HS_CONN_HANDLE_NONE; s_sub_ctl_ind = s_sub_tx_notify = s_sub_st_notify = false; xSemaphoreGive(s_ind_sem);
       it.type = IT_DISCONNECT; xQueueSend(s_q, &it, 0); advertise(); break;
     case BLE_GAP_EVENT_SUBSCRIBE:
-      if (ev->subscribe.attr_handle == s_h_ctl) s_sub_ctl_ind = ev->subscribe.cur_indicate;
+      if (ev->subscribe.attr_handle == s_h_ctl) {
+        s_sub_ctl_ind = ev->subscribe.cur_indicate;
+#if CONFIG_RELAY_DEBUG_INDICATE_TEST
+        if (s_sub_ctl_ind) { it.type = IT_TEST; xQueueSend(s_q, &it, 0); }
+#endif
+      }
       else if (ev->subscribe.attr_handle == s_h_tx) s_sub_tx_notify = ev->subscribe.cur_notify;
       else if (ev->subscribe.attr_handle == s_h_st) s_sub_st_notify = ev->subscribe.cur_notify;
       break;
     case BLE_GAP_EVENT_MTU: it.type = IT_MTU; it.len = ev->mtu.value > 3 ? (uint16_t)(ev->mtu.value - 3) : 20; xQueueSend(s_q, &it, 0); break;
-    case BLE_GAP_EVENT_NOTIFY_TX: if (ev->notify_tx.indication) xSemaphoreGive(s_ind_sem); break;   /* confirmation (or failure) of an indication */
+    case BLE_GAP_EVENT_NOTIFY_TX:
+      /* NimBLE raises this twice per indication: status 0 = transmitted, then BLE_HS_EDONE = peer ack (or an error/timeout). Release the waiter only on the second. */
+      ESP_LOGI(TAG, "NOTIFY_TX ind=%d status=%d attr=%u", ev->notify_tx.indication, ev->notify_tx.status, (unsigned)ev->notify_tx.attr_handle);
+      if (ev->notify_tx.indication && ev->notify_tx.status != 0) xSemaphoreGive(s_ind_sem);
+      break;
     case BLE_GAP_EVENT_ADV_COMPLETE: advertise(); break;
     default: break;
   }
@@ -168,8 +198,9 @@ static void tick_cb(void *arg) {
 }
 
 /* Entry point: node must already be initialised (entropy ready: the NimBLE controller is up, so esp_fill_random is a true RNG). */
+static void dbg_hook(const char *fmt, ...) { char b[160]; va_list ap; va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap); ESP_LOGW("relay_dbg", "%s", b); }
 int relay_gatt_start(relay_node *n) {
-  s_node = n; s_q = xQueueCreate(12, sizeof(item_t)); s_ind_sem = xSemaphoreCreateBinary();
+  relay_debug_hook = dbg_hook; s_node = n; s_q = xQueueCreateWithCaps(96, sizeof(item_t), MALLOC_CAP_SPIRAM);   /* bursts of write-without-response frames; kept in PSRAM */ s_ind_sem = xSemaphoreCreateBinary();
   if (!s_q || !s_ind_sem) return -1;
   xTaskCreate(relay_worker, "relay_worker", 12288, NULL, 5, NULL);
   ble_hs_cfg.sync_cb = on_sync; ble_hs_cfg.reset_cb = on_reset;

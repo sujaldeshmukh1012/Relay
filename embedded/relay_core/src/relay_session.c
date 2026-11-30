@@ -3,6 +3,8 @@
 #include <string.h>
 
 static const uint8_t ZERO32[32];
+void (*relay_debug_hook)(const char *fmt, ...) = NULL;
+#define DBG(...) do { if (relay_debug_hook) relay_debug_hook(__VA_ARGS__); } while (0)
 
 static void set_state(relay_session *s, uint8_t st) { s->state = st; if (s->io.event) s->io.event(s->io.u, 0, st); }
 
@@ -330,6 +332,7 @@ static int finish_receive(relay_session *s) {
   int rc = relay_node_accept(s->node, s->rx.buf, s->rx.total, oid, NULL, &dup);
   relay_xfer_rx_abort(&s->rx);
   if (rc == 0) {                                        /* committed (or idempotent duplicate): only now ACK */
+    DBG("object stored oid=%02x%02x%02x%02x dup=%d", oid[0], oid[1], oid[2], oid[3], (int)dup);
     relay_store_partial_clear(&s->node->store, oid);
     s->stored_count++; if (s->io.event) s->io.event(s->io.u, 1, 0);
     rc = send_ack(s, oid, RELAY_ACK_DURABLY_STORED);
@@ -338,6 +341,7 @@ static int finish_receive(relay_session *s) {
     relay_store_partial_clear(&s->node->store, oid); send_ack(s, oid, RELAY_ACK_RECEIVED); rc = 0;
   }
   else {
+    DBG("object rejected rc=%d oid=%02x%02x%02x%02x", rc, oid[0], oid[1], oid[2], oid[3]);
     relay_store_partial_clear(&s->node->store, oid); s->rejected_count++;
     send_ack(s, oid, RELAY_ACK_REJECTED);
     relay_w w; relay_w_init(&w, s->sa, sizeof s->sa); relay_w_map(&w, 4); relay_w_uint(&w, 0); relay_w_uint(&w, (uint64_t)(rc > 0 ? rc : RELAY_E_INSUFFICIENT_STORAGE));
@@ -350,18 +354,33 @@ static int finish_receive(relay_session *s) {
   return next_request(s);                                /* next batch, if any */
 }
 int relay_session_on_data(relay_session *s, const uint8_t *b, size_t n) {
-  if (s->state != RELAY_SS_TRANSFERRING) return fail(s, RELAY_E_FLOW_CONTROL_VIOLATION, NULL);
+  DBG("on_data n=%u state=%d req_pos=%u nreq=%u rx_active=%d", (unsigned)n, s->state, (unsigned)s->req_pos, (unsigned)s->nreq, (int)s->rx.active);
+  if (s->state != RELAY_SS_TRANSFERRING) { DBG("on_data: wrong state"); return fail(s, RELAY_E_FLOW_CONTROL_VIOLATION, NULL); }
   relay_frame f; int rc = relay_frame_decode(b, n, s->eff.max_object_record, &f);
   if (rc == RELAY_E_OBJECT_TOO_LARGE) { return fail(s, rc, NULL); }
-  if (rc) { send_status(s, true); return rc; }               /* corrupt frame: discard, ask again via selective ACK */
+  if (rc) { DBG("on_data: frame decode rc=%d", rc); send_status(s, true); return rc; }               /* corrupt frame: discard, ask again via selective ACK */
   uint8_t tid[16]; relay_transfer_id(f.oid, s->peer_id, s->session_id, tid);
   if (f.session_id != s->session_id || memcmp(tid, f.tid, 16)) { send_status(s, true); return RELAY_E_FRAGMENT_INTEGRITY_FAILED; }
   if (relay_store_find(&s->node->store, f.oid)) return 0;        /* stale/duplicate frame of an object already durable: idempotent */
-  if (s->req_pos >= s->nreq || memcmp(f.oid, s->req[s->req_pos], 32)) return fail(s, RELAY_E_FLOW_CONTROL_VIOLATION, f.oid);  /* unrequested */
+  if (s->req_pos < s->nreq && memcmp(f.oid, s->req[s->req_pos], 32) && (!s->rx_mark_valid || s->rx_mark == s->rx.credit)) {
+    /* The sender may serve requested objects in its own priority order (spec/02 priority classes; the request is only sorted by id).
+       Accept any still-requested object as the next transfer while no bytes of the current one have arrived. */
+    size_t j; for (j = s->req_pos + 1; j < s->nreq; j++) if (!memcmp(f.oid, s->req[j], 32)) break;
+    if (j < s->nreq) {
+      uint8_t tmp[32]; memcpy(tmp, s->req[s->req_pos], 32); memcpy(s->req[s->req_pos], s->req[j], 32); memcpy(s->req[j], tmp, 32);
+      DBG("on_data: sender served request #%u first; switching", (unsigned)j);
+      int br = begin_receive(s); if (br) return fail(s, br, f.oid);
+    }
+  }
+  if (s->req_pos >= s->nreq || memcmp(f.oid, s->req[s->req_pos], 32)) {
+    DBG("on_data: UNREQUESTED frame oid=%02x%02x%02x%02x req_pos=%u nreq=%u wanted=%02x%02x%02x%02x", f.oid[0], f.oid[1], f.oid[2], f.oid[3], (unsigned)s->req_pos, (unsigned)s->nreq,
+        s->nreq ? s->req[s->req_pos < s->nreq ? s->req_pos : 0][0] : 0, s->nreq ? s->req[s->req_pos < s->nreq ? s->req_pos : 0][1] : 0, s->nreq ? s->req[s->req_pos < s->nreq ? s->req_pos : 0][2] : 0, s->nreq ? s->req[s->req_pos < s->nreq ? s->req_pos : 0][3] : 0);
+    return fail(s, RELAY_E_FLOW_CONTROL_VIOLATION, f.oid);  /* unrequested */
+  }
   rc = relay_xfer_rx_frame(&s->rx, &f);
   if (rc == 1) return finish_receive(s);
   if (rc == 0) { relay_sack sk; relay_xfer_rx_sack(&s->rx, &sk); if (sk.nmissing) send_status(s, true); return 0; }   /* gap: advertise selective ACK */
-  if (rc == RELAY_E_FLOW_CONTROL_VIOLATION) { if (++s->violations >= 3) return fail(s, rc, f.oid); return rc; }  /* stop transfer; repeated closes */
+  if (rc == RELAY_E_FLOW_CONTROL_VIOLATION) { DBG("on_data: rx_frame credit/identity violation off=%u len=%u credit=%u", (unsigned)f.offset, (unsigned)f.length, (unsigned)s->rx.credit); if (++s->violations >= 3) return fail(s, rc, f.oid); return rc; }  /* stop transfer; repeated closes */
   if (rc == RELAY_E_FRAGMENT_INTEGRITY_FAILED) { settle_rx(s); relay_store_partial_clear(&s->node->store, f.oid); begin_receive(s); return rc; }
   if (rc == RELAY_L_FAULT) return rc;
   return fail(s, rc, f.oid);

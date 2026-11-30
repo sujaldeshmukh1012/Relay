@@ -7,7 +7,13 @@ menu "RELAY"
   config RELAY_DEMO_CONTRACT_HOOK
     bool "Evaluate stored MISSION_CONTRACTs after each session and persist VERIFICATION_RESULT"
     default y
+  config RELAY_PERSIST_RESULTS
+    bool "Persist a signed VERIFICATION_RESULT for every demo evaluation (fills the 48-object store quickly)"
+    default n
   config RELAY_LOG_PROTOCOL
     bool "Verbose protocol logging"
+    default n
+  config RELAY_DEBUG_INDICATE_TEST
+    bool "DEBUG ONLY: send a 20-byte dummy Control indication when a central subscribes and log the ack latency"
     default n
 endmenu

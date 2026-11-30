@@ -16,6 +16,7 @@
 #include "esp_lcd_panel_io.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include <stdlib.h>
 #include "lvgl.h"
 #include "draw/sw/lv_draw_sw.h"
 
@@ -68,26 +69,41 @@ static void flush_cb(lv_display_t *d, const lv_area_t *a, uint8_t *px) {
   esp_lcd_panel_io_tx_color(s_io, 0x2C, px, w * h * 2);   /* color_done -> flush_ready */
 }
 
+/* Touch debounce: the FT6336 reports short noise spikes (and 2-finger glitches). A press counts only after TOUCH_CONFIRM consecutive
+ * samples that stay within TOUCH_JITTER_PX (just enough to drop one-sample spikes); release is immediate. */
+#define TOUCH_CONFIRM 2            /* a lone 1-sample spike is rejected; anything longer counts */
+#define TOUCH_RELEASE_CONFIRM 1    /* release is immediate */
+#define TOUCH_JITTER_PX 20
 static void touch_read_cb(lv_indev_t *i, lv_indev_data_t *data) {
-  uint8_t reg = 0x02, b[5];
-  data->state = LV_INDEV_STATE_RELEASED;
-  if (!s_tp || i2c_master_transmit_receive(s_tp, &reg, 1, b, sizeof b, 20) != ESP_OK) return;
-  if ((b[0] & 0x0F) == 0 || (b[0] & 0x0F) > 2) return;
-  int x = ((b[1] & 0x0F) << 8) | b[2], y = ((b[3] & 0x0F) << 8) | b[4];
+  static int down_n, up_n, fx, fy, lx, ly; static bool pressed;
+  uint8_t reg = 0x02, b[5]; bool raw = false; int x = 0, y = 0;
+  if (s_tp && i2c_master_transmit_receive(s_tp, &reg, 1, b, sizeof b, 20) == ESP_OK && ((b[0] & 0x0F) == 1 || (b[0] & 0x0F) == 2)) {   /* first point is used; a large finger can report 2 */
+    x = ((b[1] & 0x0F) << 8) | b[2]; y = ((b[3] & 0x0F) << 8) | b[4]; raw = true;
 #if TOUCH_SWAP_XY
-  { int t = x; x = y; y = t; }
+    { int t = x; x = y; y = t; }
 #endif
 #if TOUCH_FLIP_X
-  x = LCD_W - 1 - x;
+    x = LCD_W - 1 - x;
 #endif
 #if TOUCH_FLIP_Y
-  y = LCD_H - 1 - y;
+    y = LCD_H - 1 - y;
 #endif
-  if (x < 0) { x = 0; }
-  if (x >= LCD_W) { x = LCD_W - 1; }
-  if (y < 0) { y = 0; }
-  if (y >= LCD_H) { y = LCD_H - 1; }
-  data->point.x = x; data->point.y = y; data->state = LV_INDEV_STATE_PRESSED;
+    if (x < 0) { x = 0; }
+    if (x >= LCD_W) { x = LCD_W - 1; }
+    if (y < 0) { y = 0; }
+    if (y >= LCD_H) { y = LCD_H - 1; }
+  }
+  if (raw) {
+    up_n = 0;
+    if (!pressed) {
+      if (down_n == 0 || abs(x - fx) > TOUCH_JITTER_PX || abs(y - fy) > TOUCH_JITTER_PX) { down_n = 1; fx = x; fy = y; } else down_n++;
+      if (down_n >= TOUCH_CONFIRM) { pressed = true; lx = fx; ly = fy; }
+    } else { lx = x; ly = y; }
+  } else {
+    down_n = 0;
+    if (pressed && ++up_n >= TOUCH_RELEASE_CONFIRM) { pressed = false; up_n = 0; }
+  }
+  data->point.x = lx; data->point.y = ly; data->state = pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 static uint32_t tick_cb(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 
@@ -123,7 +139,7 @@ static void display_task(void *arg) {
   lv_display_set_flush_cb(s_disp, flush_cb);
   const esp_lcd_panel_io_callbacks_t cbs = { .on_color_trans_done = color_done };
   esp_lcd_panel_io_register_event_callbacks(s_io, &cbs, s_disp);
-  lv_indev_t *ind = lv_indev_create(); lv_indev_set_type(ind, LV_INDEV_TYPE_POINTER); lv_indev_set_read_cb(ind, touch_read_cb);
+  lv_indev_t *ind = lv_indev_create(); lv_indev_set_type(ind, LV_INDEV_TYPE_POINTER); lv_indev_set_read_cb(ind, touch_read_cb); lv_indev_set_scroll_limit(ind, 12);
   relay_ui_start();
   ESP_LOGI(TAG, "display up (touch %s)", s_tp ? "present" : "absent");
   for (;;) { uint32_t ms = lv_timer_handler(); vTaskDelay(pdMS_TO_TICKS(ms < 5 ? 5 : ms > 30 ? 30 : ms)); }

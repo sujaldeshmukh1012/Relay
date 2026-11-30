@@ -27,7 +27,7 @@ void app_main(void) {
   if (rc != 0) { ESP_LOGE(TAG, "node init failed rc=%d (%s): FAULTED, not advertising", rc, relay_err_name(rc)); return; }   /* crypto failure is FAULTED, never downgraded */
   ESP_LOGI(TAG, "READY: %u stored objects, discarded %u uncommitted bytes at recovery, provisioned=%d",
            (unsigned)s_node.store.nidx, (unsigned)s_node.store.recovered_discarded, (int)s_node.trust.provisioned);
-  relay_status_publish(&s_node, 0, false, false, 0);   /* initial snapshot before the display starts */
+  relay_status_publish(&s_node, 0, false, false, 0, 0);   /* initial snapshot before the display starts */
   relay_console_start(&s_node);
   relay_status_view_start();
   if (relay_gatt_start(&s_node) != 0) ESP_LOGE(TAG, "GATT start failed");

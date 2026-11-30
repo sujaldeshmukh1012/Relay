@@ -5,7 +5,10 @@ CONFIG_BT_NIMBLE_ENABLED=y
 CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
 CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y
 CONFIG_BT_NIMBLE_ROLE_BROADCASTER=y
-# CONFIG_BT_NIMBLE_ROLE_CENTRAL is not set
+# Central role + GATT client are enabled ONLY because this NimBLE compiles the indication-confirmation handler under BLE_GATTC;
+# the firmware never scans or connects (no central code path is used, capability bit stays clear).
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=y
+CONFIG_BT_NIMBLE_GATT_CLIENT=y
 # CONFIG_BT_NIMBLE_ROLE_OBSERVER is not set
 # CONFIG_BT_NIMBLE_NVS_PERSIST is not set
 CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU=247
@@ -26,3 +29,8 @@ CONFIG_LV_FONT_MONTSERRAT_14=y
 CONFIG_LV_FONT_MONTSERRAT_16=y
 CONFIG_LV_FONT_MONTSERRAT_20=y
 CONFIG_LV_FONT_MONTSERRAT_24=y
+# Native USB-C is USB-Serial/JTAG on the ES3C40P: make it the primary console so typed input (provisioning) reaches the firmware.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_RELAY_LOG_PROTOCOL=y
+# Evaluating a contract re-verifies every stored evidence signature (software P-256): run at full speed.
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
