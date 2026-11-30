@@ -35,7 +35,7 @@
 #define C_DANGER 0xB2263A
 #define C_INFO 0x46536A
 
-enum { SCR_HOME, SCR_MISSIONS, SCR_LINK, SCR_DEVICE, SCR_WORKSPACE, SCR_MESSAGES, SCR_MENU };
+enum { SCR_HOME, SCR_MISSIONS, SCR_LINK, SCR_DEVICE, SCR_WORKSPACE, SCR_MESSAGES, SCR_MENU, SCR_SENT };
 static int s_scr = SCR_HOME;
 static relay_status_t s_prev; static bool s_have_prev; static int s_prev_scr = -1; static int64_t s_last_render_us;
 static lv_obj_t *s_root;
@@ -194,10 +194,10 @@ static void msg_caption(char *o, size_t n, const relay_ui_msg *m) {
 
 /* ---------- screens ---------- */
 /* ---- minimal emergency Home: FIXED layout (only text inside fixed boxes changes), hold-to-send buttons ---- */
-static char s_toast[48]; static int64_t s_toast_until_us;
+static int s_toast_kind; static int64_t s_toast_until_us;
 static void hold_cb(lv_event_t *e) {
   int kind = (int)(intptr_t)lv_event_get_user_data(e); relay_gatt_post_send(kind);
-  snprintf(s_toast, sizeof s_toast, kind == 1 ? "Alert signed. Sent when a phone connects." : "Help request signed for the admins."); s_toast_until_us = esp_timer_get_time() + 6000000; s_have_prev = false;
+  s_toast_kind = kind; s_toast_until_us = esp_timer_get_time() + 2500000; s_have_prev = false;
 }
 static void sleep_cb(lv_event_t *e) { relay_display_sleep(); }
 static lv_obj_t *small_btn(lv_obj_t *row, const char *text, uint32_t bg, uint32_t fg, lv_event_cb_t cb, int target) {
@@ -209,8 +209,9 @@ static lv_obj_t *small_btn(lv_obj_t *row, const char *text, uint32_t bg, uint32_
 static void big_btn(lv_obj_t *row, const char *title, const char *hint, uint32_t bg, int kind) {
   lv_obj_t *b = lv_obj_create(row); lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE); lv_obj_set_size(b, 142, 84); lv_obj_set_style_radius(b, 16, 0);
   lv_obj_set_style_bg_color(b, lv_color_hex(bg), 0); lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0); lv_obj_set_style_border_width(b, 0, 0); lv_obj_set_style_pad_all(b, 0, 0);
-  lv_obj_t *t = lv_label_create(b); lv_label_set_text(t, title); lv_obj_set_style_text_font(t, &lv_font_montserrat_24, 0); lv_obj_set_style_text_color(t, lv_color_white(), 0); lv_obj_align(t, LV_ALIGN_CENTER, 0, -10);
-  lv_obj_t *h = lv_label_create(b); lv_label_set_text(h, hint); lv_obj_set_style_text_font(h, &lv_font_montserrat_12, 0); lv_obj_set_style_text_color(h, lv_color_white(), 0); lv_obj_align(h, LV_ALIGN_CENTER, 0, 20);
+  bool just = esp_timer_get_time() < s_toast_until_us && s_toast_kind == kind;
+  lv_obj_t *t = lv_label_create(b); lv_label_set_text(t, just ? LV_SYMBOL_OK " SENT" : title); lv_obj_set_style_text_font(t, &lv_font_montserrat_24, 0); lv_obj_set_style_text_color(t, lv_color_white(), 0); lv_obj_align(t, LV_ALIGN_CENTER, 0, -10);
+  lv_obj_t *h = lv_label_create(b); lv_label_set_text(h, just ? "signed and saved" : hint); lv_obj_set_style_text_font(h, &lv_font_montserrat_12, 0); lv_obj_set_style_text_color(h, lv_color_white(), 0); lv_obj_align(h, LV_ALIGN_CENTER, 0, 20);
   lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(b, hold_cb, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)kind); lv_obj_set_style_bg_opa(b, LV_OPA_70, LV_STATE_PRESSED);
 }
 static void stat_box(lv_obj_t *row, const char *value, const char *lab) {
@@ -251,7 +252,11 @@ static void scr_home(const relay_status_t *s) {
   /* emergency buttons: hold 1 s to send (accidental touches cannot trigger them) */
   lv_obj_t *r2 = lv_obj_create(b); plain(r2); lv_obj_set_size(r2, LV_PCT(100), 84); lv_obj_set_flex_flow(r2, LV_FLEX_FLOW_ROW); lv_obj_set_flex_align(r2, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   big_btn(r2, "ALERT", "hold to send", C_DANGER, 1); big_btn(r2, "HELP", "hold to send", C_ATTENTION, 2);
-  label(b, esp_timer_get_time() < s_toast_until_us ? s_toast : "Hold a button for 1 second to send.", &lv_font_montserrat_12, esp_timer_get_time() < s_toast_until_us ? C_SUPPORTED : C_MUTED);
+  { char t[72]; uint32_t c = C_MUTED;
+    if (s->n_sent) { const relay_ui_msg *m = &s->sent[0]; bool handed = m->state >= RELAY_OS_RELAY_ACKED && m->state != RELAY_OS_INCOMPLETE;
+      snprintf(t, sizeof t, "Last sent: %s - %s", m->kind == 'A' ? "alert" : "help request", handed ? "handed to a phone" : "waiting for a phone"); c = handed ? C_SUPPORTED : C_ATTENTION; }
+    else snprintf(t, sizeof t, "Hold a button for 1 second to send.");
+    label(b, t, &lv_font_montserrat_12, c); }
   lv_obj_t *r3 = lv_obj_create(b); plain(r3); lv_obj_set_size(r3, LV_PCT(100), 48); lv_obj_set_flex_flow(r3, LV_FLEX_FLOW_ROW); lv_obj_set_flex_align(r3, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   small_btn(r3, "Sleep screen", C_RAISED, C_TEXT, sleep_cb, 0); small_btn(r3, "Details  " LV_SYMBOL_RIGHT, C_ACCENT, 0xFFFFFF, go_cb, SCR_MENU);
 }
@@ -260,6 +265,7 @@ static void scr_menu(const relay_status_t *s) {
   lv_obj_t *g = group(b);
   if (!s->n_msg) snprintf(t, sizeof t, "None yet"); else snprintf(t, sizeof t, "%u message%s, %u alert%s", (unsigned)s->n_msg, s->n_msg == 1 ? "" : "s", (unsigned)s->n_alert, s->n_alert == 1 ? "" : "s");
   nav_row(g, LV_SYMBOL_ENVELOPE, s->n_alert ? C_DANGER : C_ACCENT, "Messages", t, SCR_MESSAGES, false);
+  nav_row(g, LV_SYMBOL_UPLOAD, C_ACCENT, "Sent history", s->n_sent ? "Alerts and help requests you sent" : "Nothing sent yet", SCR_SENT, false);
   nav_row(g, LV_SYMBOL_LIST, C_ACCENT, "Site checks", s->n_contract ? "Ready or waiting for info" : "None yet", SCR_MISSIONS, false);
   nav_row(g, LV_SYMBOL_BLUETOOTH, C_SIGNAL, "Connection", s->connected ? session_title(s->session_state) : s->advertising ? "Waiting for a phone" : "Not visible", SCR_LINK, false);
   nav_row(g, LV_SYMBOL_SETTINGS, C_INFO, "This device", "Memory, heat and storage", SCR_DEVICE, false);
@@ -278,6 +284,17 @@ static void scr_missions(const relay_status_t *s) {
     kv(g, cap, pri, col, mean, i == s->n_contracts - 1);
   }
   if (s->n_contract > s->n_contracts) { char t[48]; snprintf(t, sizeof t, "Showing %u of %u site checks.", (unsigned)s->n_contracts, (unsigned)s->n_contract); label(b, t, &lv_font_montserrat_12, C_MUTED); }
+}
+static void scr_sent(const relay_status_t *s) {
+  header(NULL, "Sent history", s->n_sent ? "Newest first. Kept after a restart." : "Nothing sent from this beacon yet.", C_HERO_MUTED, true); lv_obj_t *b = body(0, 0);
+  if (!s->n_sent) { empty_state(b, "Nothing sent yet", "Hold ALERT or HELP on the Home screen for 1 second to send."); return; }
+  lv_obj_t *g = group(b);
+  for (int i = 0; i < s->n_sent; i++) {
+    const relay_ui_msg *m = &s->sent[i]; bool handed = m->state >= RELAY_OS_RELAY_ACKED && m->state != RELAY_OS_INCOMPLETE; char cap[80];
+    snprintf(cap, sizeof cap, "%s - %s", m->kind == 'A' ? "ALERT" : m->kind == 'H' ? "HELP REQUEST" : "MESSAGE", handed ? "handed to a phone" : "waiting for a phone");
+    msg_row(g, cap, handed ? C_SUPPORTED : C_ATTENTION, m->text, i == s->n_sent - 1);
+  }
+  label(b, "Handed to a phone means a phone saved it and will carry it onward. It does not mean the person read it.", &lv_font_montserrat_12, C_MUTED);
 }
 static void scr_messages(const relay_status_t *s) {
   char sub[64]; snprintf(sub, sizeof sub, s->n_msg ? "%u carried, %u alert%s" : "Messages from team phones appear here.", (unsigned)s->n_msg, (unsigned)s->n_alert, s->n_alert == 1 ? "" : "s");
@@ -359,7 +376,7 @@ static void render(const relay_status_t *s) {
   if (s_body && s_prev_scr == s_scr) keep = (int16_t)lv_obj_get_scroll_y(s_body);
   s_body = NULL;
   lv_obj_clean(s_root);
-  switch (s_scr) { case SCR_MENU: scr_menu(s); break; case SCR_MESSAGES: scr_messages(s); break; case SCR_MISSIONS: scr_missions(s); break; case SCR_LINK: scr_link(s); break; case SCR_DEVICE: scr_device(s); break; case SCR_WORKSPACE: scr_workspace(s); break; default: scr_home(s); }
+  switch (s_scr) { case SCR_SENT: scr_sent(s); break; case SCR_MENU: scr_menu(s); break; case SCR_MESSAGES: scr_messages(s); break; case SCR_MISSIONS: scr_missions(s); break; case SCR_LINK: scr_link(s); break; case SCR_DEVICE: scr_device(s); break; case SCR_WORKSPACE: scr_workspace(s); break; default: scr_home(s); }
   if (keep > 0 && s_body) lv_obj_scroll_to_y(s_body, keep, LV_ANIM_OFF);
   s_prev_scr = s_scr; s_last_render_us = esp_timer_get_time();
 }
