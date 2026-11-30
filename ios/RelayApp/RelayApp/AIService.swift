@@ -22,8 +22,8 @@ enum AIError: LocalizedError {
     case notConfigured, offline, http(Int, String), badResponse(String)
     var errorDescription: String? {
         switch self {
-        case .notConfigured: return "AI is not set up. Add your Firebase project ID and API key under More > AI assistant."
-        case .offline: return "AI needs the internet and this phone is offline. Record evidence manually instead."
+        case .notConfigured: return "AI is not set up. Add your Firebase project ID and API key under More > Smart report (AI)."
+        case .offline: return "AI needs the internet and this phone is offline. Add a field report by hand instead."
         case .http(let c, let m): return "Firebase AI Logic returned HTTP \(c): \(m)"
         case .badResponse(let m): return "The AI response could not be read (\(m))."
         }
@@ -98,7 +98,7 @@ final class AIService: ObservableObject {
     }
 
     var configured: Bool { !projectID.trimmingCharacters(in: .whitespaces).isEmpty && !apiKey.trimmingCharacters(in: .whitespaces).isEmpty }
-    var statusText: String { configured ? "Cloud: Firebase AI Logic (\(model)). Output is candidate-only." : "Firebase AI Logic is not set up (manual evidence only)." }
+    var statusText: String { configured ? "Online AI (Google Firebase, \(model)). Suggestions only." : "Online AI is not set up (field reports by hand only)." }
 
     private func endpoint() -> URL? {
         URL(string: "https://firebasevertexai.googleapis.com/v1beta/projects/\(projectID.trimmingCharacters(in: .whitespaces))/models/\(model.trimmingCharacters(in: .whitespaces)):generateContent")

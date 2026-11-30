@@ -64,7 +64,7 @@ struct HomeView: View {
     // MARK: header line
     private var statusLine: some View {
         ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) {
-            Pill(text: model.infra.workspaceTrusted ? "Workspace \(workspaceShort)" : "No workspace", icon: model.infra.workspaceTrusted ? "checkmark.shield.fill" : "shield.slash", tint: model.infra.workspaceTrusted ? Theme.supported : Theme.attention)
+            Pill(text: model.infra.workspaceTrusted ? "Team \(workspaceShort)" : "No team yet", icon: model.infra.workspaceTrusted ? "checkmark.shield.fill" : "shield.slash", tint: model.infra.workspaceTrusted ? Theme.supported : Theme.attention)
             Pill(text: model.infra.bluetooth == .poweredOn ? "Bluetooth on" : "Bluetooth off", icon: "dot.radiowaves.left.and.right", tint: model.infra.bluetooth == .poweredOn ? Theme.signal : Theme.danger)
             Spacer(minLength: 0)
         } }
@@ -76,14 +76,14 @@ struct HomeView: View {
             let f = model.sessionState.friendly
             HeroCard {
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack { Text("LIVE LINK").font(.system(size: 11, weight: .heavy)).tracking(1.2).foregroundColor(Theme.heroSignal); Spacer(); Pill(text: model.connectedPeerTrusted ? "Trusted" : "Unverified", icon: model.connectedPeerTrusted ? "checkmark.seal.fill" : "questionmark", tint: model.connectedPeerTrusted ? Theme.heroSignal : Theme.heroMuted) }
+                    HStack { Text("CONNECTED").font(.system(size: 11, weight: .heavy)).tracking(1.2).foregroundColor(Theme.heroSignal); Spacer(); Pill(text: model.connectedPeerTrusted ? "Trusted" : "Unverified", icon: model.connectedPeerTrusted ? "checkmark.seal.fill" : "questionmark", tint: model.connectedPeerTrusted ? Theme.heroSignal : Theme.heroMuted) }
                     Text(f.title).font(.system(size: 26, weight: .bold)).foregroundColor(Theme.heroText)
                     Text(f.detail).font(.system(size: 14)).foregroundColor(Theme.heroMuted)
                     SessionStepper(stage: model.sessionState.stage)
                     HStack(spacing: 18) {
-                        stat("\(model.stats.objectsSent)", "sent"); stat("\(model.stats.objectsStored)", "received")
+                        stat("\(model.stats.objectsSent)", "shared"); stat("\(model.stats.objectsStored)", "received")
                         stat(Friendly.bytes(model.stats.dataBytesSent + model.stats.dataBytesReceived), "data")
-                        stat("\(model.stats.handshakeMs) ms", "handshake")
+                        stat("\(model.stats.handshakeMs) ms", "setup time")
                     }
                     Button("Disconnect") { model.disconnect() }.buttonStyle(PrimaryButtonStyle(tint: Theme.heroAction, fg: Theme.onHeroAction))
                 }
@@ -92,8 +92,8 @@ struct HomeView: View {
             HeroCard {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("GET STARTED").font(.system(size: 11, weight: .heavy)).tracking(1.2).foregroundColor(Theme.heroSignal)
-                    Text("Join a workspace").font(.system(size: 26, weight: .bold)).foregroundColor(Theme.heroText)
-                    Text("This phone needs a workspace credential before it can trust nearby devices. Import it under More ▸ System.").font(.system(size: 14)).foregroundColor(Theme.heroMuted)
+                    Text("Join your team").font(.system(size: 26, weight: .bold)).foregroundColor(Theme.heroText)
+                    Text("This phone needs an invite from your team organiser before it can trust nearby devices. Add it under More > Settings & team.").font(.system(size: 14)).foregroundColor(Theme.heroMuted)
                 }
             }
         } else if let p = strongest {
@@ -101,18 +101,18 @@ struct HomeView: View {
             HeroCard {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("NEARBY").font(.system(size: 11, weight: .heavy)).tracking(1.2).foregroundColor(Theme.heroSignal)
-                    Text(model.peers.count == 1 ? "1 RELAY device in range" : "\(model.peers.count) RELAY devices in range").font(.system(size: 26, weight: .bold)).foregroundColor(Theme.heroText)
+                    Text(model.peers.count == 1 ? "1 device nearby" : "\(model.peers.count) devices nearby").font(.system(size: 26, weight: .bold)).foregroundColor(Theme.heroText)
                     HStack(spacing: 10) { SignalBars(bars: sig.bars, tint: Theme.heroSignal); Text("\(sig.label) signal · \(p.rssi) dBm").font(.system(size: 14)).foregroundColor(Theme.heroMuted) }
-                    Button("Connect and sync") { model.connect(p) }.buttonStyle(PrimaryButtonStyle(tint: Theme.heroAction, fg: Theme.onHeroAction))
+                    Button("Connect and share updates") { model.connect(p) }.buttonStyle(PrimaryButtonStyle(tint: Theme.heroAction, fg: Theme.onHeroAction))
                 }
             }
         } else {
             HeroCard {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(model.scanning ? "SCANNING" : "READY").font(.system(size: 11, weight: .heavy)).tracking(1.2).foregroundColor(Theme.heroSignal)
-                    Text(model.scanning ? "Looking for RELAY devices…" : "No device in range").font(.system(size: 26, weight: .bold)).foregroundColor(Theme.heroText)
-                    Text(model.scanning ? "Keep this phone close to a RELAY device. Nothing is sent until you connect." : "Start a scan to find RELAY devices over Bluetooth. No internet needed.").font(.system(size: 14)).foregroundColor(Theme.heroMuted)
-                    Button(model.scanning ? "Stop scanning" : "Scan for devices") { model.scanning ? model.stopScan() : model.startScan() }.buttonStyle(PrimaryButtonStyle(tint: Theme.heroAction, fg: Theme.onHeroAction))
+                    Text(model.scanning ? "Looking for devices…" : "No devices nearby").font(.system(size: 26, weight: .bold)).foregroundColor(Theme.heroText)
+                    Text(model.scanning ? "Keep this phone close to another team phone or beacon. Nothing is shared until you connect." : "Search for nearby team phones and beacons over Bluetooth. No internet or mobile signal needed.").font(.system(size: 14)).foregroundColor(Theme.heroMuted)
+                    Button(model.scanning ? "Stop searching" : "Search for devices") { model.scanning ? model.stopScan() : model.startScan() }.buttonStyle(PrimaryButtonStyle(tint: Theme.heroAction, fg: Theme.onHeroAction))
                 }
             }
         }
@@ -125,9 +125,9 @@ struct HomeView: View {
     private var attentionItems: [(String, String, Color)] {
         var a: [(String, String, Color)] = []
         if model.infra.bluetooth != .poweredOn { a.append(("Bluetooth is not available", "Turn Bluetooth on in Settings to find nearby devices.", Theme.danger)) }
-        if let s = model.infra.storage, s.constrained { a.append(("Storage is almost full", "\(s.objectCount) objects stored. Old data may be removed.", Theme.attention)) }
-        for c in model.contracts where c.state == .conflicted { a.append(("Conflicting evidence", "\(c.question) has contradicting records. Open Missions to review.", Theme.attention)) }
-        if model.locationDenied { a.append(("Location is off", "Allow location to show where this phone is on the Mesh view.", Theme.info)) }
+        if let s = model.infra.storage, s.constrained { a.append(("Storage is almost full", "\(s.objectCount) items saved. Older items may be removed.", Theme.attention)) }
+        for c in model.contracts where c.state == .conflicted { a.append(("Reports disagree", "\(c.question) has reports that contradict each other. Open Checks to review.", Theme.attention)) }
+        if model.locationDenied { a.append(("Location is off", "Allow location to show where this phone is on your Network screen.", Theme.info)) }
         return a
     }
     @ViewBuilder private var attention: some View {
@@ -153,14 +153,14 @@ struct HomeView: View {
     // MARK: metrics
     private var metrics: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "This device holds")
+            SectionTitle(text: "On this phone")
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                MetricTile(value: "\(model.infra.storage?.objectCount ?? 0)", label: "signed objects stored", icon: "internaldrive.fill")
-                MetricTile(value: "\(model.contracts.count)", label: "missions", icon: "checklist", tint: Theme.accent)
-                MetricTile(value: "\(model.evidence.count)", label: "evidence records", icon: "doc.text.magnifyingglass", tint: Theme.signal)
-                MetricTile(value: "\(model.infra.pendingTransfers)", label: "waiting for a peer", icon: "arrow.triangle.2.circlepath", tint: Theme.attention)
+                MetricTile(value: "\(model.infra.storage?.objectCount ?? 0)", label: "items saved", icon: "internaldrive.fill")
+                MetricTile(value: "\(model.contracts.count)", label: "site checks", icon: "checklist", tint: Theme.accent)
+                MetricTile(value: "\(model.evidence.count)", label: "field reports", icon: "doc.text.magnifyingglass", tint: Theme.signal)
+                MetricTile(value: "\(model.infra.pendingTransfers)", label: "waiting to be passed on", icon: "arrow.triangle.2.circlepath", tint: Theme.attention)
             }
-            if let last = model.lastSyncAt { Text("Last sync \(Friendly.ago(last, now: tick))").font(.footnote).foregroundColor(Theme.textMuted).padding(.horizontal, 4) }
+            if let last = model.lastSyncAt { Text("Last update \(Friendly.ago(last, now: tick))").font(.footnote).foregroundColor(Theme.textMuted).padding(.horizontal, 4) }
         }
     }
 
@@ -179,7 +179,7 @@ struct HomeView: View {
                     Hairline()
                     KV(key: "Internet", value: t.connectivity, note: "RELAY itself never needs it.")
                     Hairline()
-                    KV(key: "Identity", value: String(model.infra.deviceID.prefix(16)).uppercased(), mono: true, note: "This phone's device ID (first 16 characters).")
+                    KV(key: "Device ID", value: String(model.infra.deviceID.prefix(16)).uppercased(), mono: true, note: "Your phone's ID on the team (first 16 characters).")
                     Hairline()
                     locationBlock
                 }
@@ -191,7 +191,7 @@ struct HomeView: View {
         if t.locationAuth == .notDetermined {
             VStack(alignment: .leading, spacing: 8) {
                 KV(key: "Location", value: "Not shared")
-                Text("Location is shown only on this screen and is never added to evidence or sent to other devices.").font(.system(size: 12)).foregroundColor(Theme.textMuted)
+                Text("Location is shown only on this screen and is never added to reports or sent to other devices.").font(.system(size: 12)).foregroundColor(Theme.textMuted)
                 Button("Show my location") { t.enableLocation() }.buttonStyle(SecondaryButtonStyle())
             }.padding(.top, 4)
         } else if model.locationDenied {
@@ -222,7 +222,7 @@ struct HomeView: View {
             SectionTitle(text: "Recent activity")
             Card(padding: 0) {
                 if model.activity.isEmpty {
-                    Text("Nothing yet. Activity appears here when this phone finds, trusts or exchanges data with a device.").font(.system(size: 14)).foregroundColor(Theme.textSecondary).padding(16)
+                    Text("Nothing yet. Updates appear here when this phone finds, trusts or shares information with another device.").font(.system(size: 14)).foregroundColor(Theme.textSecondary).padding(16)
                 } else {
                     VStack(spacing: 0) {
                         ForEach(Array(model.activity.prefix(8).enumerated()), id: \.element.id) { i, a in

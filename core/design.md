@@ -1,7 +1,7 @@
 # RELAY | Product and UI Design Specification
 
 **Document:** `design.md`  
-**Version:** 3.1 (adds the Signal secondary color, plain-language rules, device/location data rules, the Mesh view and the embedded Pocket screens; supersedes 3.0 where they differ)  
+**Version:** 3.2 (disaster-response vocabulary and framing; supersedes the wording in 3.1 wherever they differ). 3.1 (adds the Signal secondary color, plain-language rules, device/location data rules, the Mesh view and the embedded Pocket screens; supersedes 3.0 where they differ)  
 **Targets:** Native iOS, native Android, ESP32-class embedded displays  
 **Protocol baseline:** RELAY Core v1.0.0 / MIP-1, subject to the canonical repository  
 **Status:** Production-oriented UI implementation specification; not evidence of release readiness, implemented features or a protocol amendment
@@ -17,6 +17,7 @@ The product is not a chatbot, a generic messaging application or a network debug
 **Embedded reference device:** RELAY Pocket  
 **Research and diagnostics surface:** RELAY Lab  
 **Product positioning:** Offline fieldwork and communication.  
+**Product story (v3.2):** RELAY is a **disaster-response and rescue network**. Phones and small beacons connect directly to many devices over Bluetooth and pass information on to everyone on the team, with no internet and no mobile signal. The data on screen exists to show the network working (who is connected, what was shared, what each device holds), not to present research evidence. Every screen is written for a rescuer under stress.  
 **Research description (Lab/About only):** Portable verification across disconnected devices.
 
 Do not place taglines, marketing copy or repeated RELAY branding inside ordinary application screens. The product name appears at launch, in About and where needed for OS identification.
@@ -148,6 +149,32 @@ The Proof Path is a compact, vertically flowing requirement tree. It is not a de
 - The summary shows a textual verification state, reason and scope. Optional counts must be derived from the runtime, explicitly scoped to displayed requirements, and must not be rendered as a percentage or global safety rating. If dependencies are missing, show that fact instead of guessing progress.
 - Provide a linear accessible text representation of the tree, with group semantics announced by screen readers. Embedded uses the same symbols and labels with a single-level expandable list and no expensive custom canvas.
 
+### 3.3d Disaster-response vocabulary (v3.2)
+
+User-facing words are fixed by this glossary. Protocol and spec names are unchanged and appear only in Technical details (Lab) and in the specification.
+
+| Protocol / spec term | Say in the app and on the board |
+|---|---|
+| mission, contract | **Site check** (one question rescuers need answered, e.g. "Is the shelter ready?") |
+| evidence, evidence atom | **Field report** |
+| candidate (AI output) | **Suggestion** (does not count until a person confirms it) |
+| validate / invalidate | **Confirm / Withdraw** |
+| workspace, authority | **Team, team organiser** |
+| credential, provisioning blob | **Team invite** |
+| signed object | **Item** (a report, message, site check or update) |
+| mesh, peer | **Network, device** |
+| in range / linked | **Nearby / Connected** |
+| proof path | **What is needed** (checklist) |
+| Met / Not met / Missing / Conflict / Stale | **Done / Not OK / Still needed / Disagree / Out of date** |
+| Supported / Incomplete / Blocked / Conflicted / Stale / Unsupported / Invalid | **Ready / Waiting for info / Not ready / Reports disagree / Out of date / Can't check here / Problem with data** |
+| sync, session | **Share updates, connection** |
+| session steps Link, Identity, Trust, Limits, Contents, Exchange | **Connect, Verify, Trust, Get ready, Check what is new, Share updates** |
+| store-carry-forward | **Passing on** (devices carry updates and hand them on when they meet) |
+| relay ACK | "Handed to a device, which will carry it onward" (never "delivered") |
+| diagnostics / Lab | **Technical details** |
+
+Tabs on the phone are **Home, Network, Checks, Messages, More**. The board's rows are **Site checks, Connection, This device, Team**. The Home screen leads with the situation in plain words ("3 devices nearby", "Sharing updates", "Waiting to be passed on"), and every number says what it counts. The six-step connection progress and verdict mapping in 3.3b keep their structure; only the words change to the glossary above.
+
 ### 3.3b Plain-language rules (v3.1)
 
 The product must be understandable by someone who has never read the protocol. Protocol vocabulary lives in **Lab/Diagnostics only**.
@@ -214,7 +241,7 @@ Use five persistent bottom destinations (v3.1): **Home**, **Mesh**, **Missions**
 |---|---|---|
 | Home | Workspace overview, next action, recent activity | Setup, relevant transfer details, infrastructure health, Settings |
 | Missions | Verification work | Mission detail, evidence capture, witness requests, proof details, contract creation/import |
-| Mesh | Real devices around this phone, trust and links | Mesh graph, device list, device detail, carried-data panel, scan/connect/disconnect |
+| Network (formerly Mesh) | Real devices around this phone, trust and links | Mesh graph, device list, device detail, carried-data panel, scan/connect/disconnect |
 | Messages | Human communication | Conversation, compose, message delivery detail |
 | More | Secondary routes | Add evidence, System (identity, workspace trust, startup checks), Lab (counters, event log, self-tests) |
 | Settings (header) | Identity and policies | Workspace, appearance, privacy, AI execution, permissions, storage, infrastructure health, Diagnostics / Lab |

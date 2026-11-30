@@ -186,6 +186,15 @@ UI issues: (phone) Mesh edges run through labels; tiles unequal height; stepper 
 - [x] Board DONE + FLASHED + LOG-CONFIRMED: boot log shows `relay_demo: contract 0b72a757 -> SUPPORTED`, 3faef220, 5bcee159, 5ff8193c ... -> SUPPORTED, one every ~2.7 s right after boot (independent on-board verification from a fresh boot). Board: evaluate missions in small steps (one per worker item) at boot and after sessions so BLE stays responsive; Home row shows "Checking missions..." until verdicts exist
 - [ ] Why did the session idle at Comparing contents with 0/0? Need board serial log of a reconnect (capture died earlier). The phone has 3 objects the board lacks, so the board should request them. Investigate after flashing the new firmware.
 
+### T11 [~] PLAIN-LANGUAGE MAKEOVER for a DISASTER-RESPONSE story (user 2026-11-30, ~55 min before deadline)
+User direction: the product is a disaster-response / rescue app: phones and beacons connect to multiple devices and relay information to everybody on the network. NOT a research/evidence tool; the "evidence" is evidence that the infrastructure works. KEEP all information currently shown; change language to simple normal UX wording (no "mission", "evidence", "workspace", "objects", "proof path", "candidate" etc.).
+Glossary (UI only; protocol/Lab/spec names unchanged): Mission -> Site check; Evidence/evidence record -> Field report; Candidate (AI) -> Suggestion; Validate -> Confirm; Retract -> Withdraw; Workspace -> Team; Credential -> Team invite; Signed objects -> Items; Mesh -> Network; In range -> Nearby; Linked/Live link -> Connected; Proof path -> What's needed; Met/Not met/Missing -> Done/Not OK/Still needed; Supported -> Ready; Incomplete -> Waiting for info; Blocked -> Not ready; Conflicted -> Reports disagree; Stale -> Out of date; Unsupported -> Can't check here; Invalid -> Problem with data; Sync -> Share updates; Session steps Link/Identity/Trust/Limits/Contents/Exchange -> Connect/Verify/Trust/Agree/Compare/Share; Store-carry-forward -> "Passing on" (carries updates and hands them on when devices meet); Diagnostics/Lab -> Technical details.
+- [x] DONE (simulator build OK) iPhone app strings (AppModel, Home, Mesh->Network, Missions->Site checks, Evidence->Field reports, Messages, System->Settings & team, AI page, tab names)
+- [x] DONE + FLASHED (pio SUCCESS) ESP32 display strings (relay_ui.c: verdicts, session titles, tiles, rows, screens)
+- [x] DONE design.md v3.2 (glossary 3.3d, product story, nav rename) + demo script/submission reworded. (was) design.md: rewrite plain-language tables + add disaster-response vocabulary and product framing
+- [ ] demo script / submission text use the new wording
+- [ ] Rebuild + flash + user re-run in Xcode; commit
+
 ### T2 [ ] Verify display touch + orientation (user to answer)
 ### T3 [ ] BLE advertising/GATT check with nRF Connect (user, 5 characteristics, UUID 7e1a0001-6d4b-4c52-8f21-52454c415931)
 ### T4 [ ] iPhone <-> ESP32 physical session (scenario core/conformance/scenarios/ios-android-esp32.md, steps 1-12 without Android)

@@ -27,7 +27,7 @@ struct MeshView: View {
 
     var body: some View {
         let v = vertices
-        Screen(title: "Mesh") {
+        Screen(title: "Network") {
             summary(v)
             graphCard(v)
             if !v.isEmpty { nodeList(v) }
@@ -43,8 +43,8 @@ struct MeshView: View {
     // MARK: summary
     private func summary(_ v: [Vertex]) -> some View {
         HStack(spacing: 12) {
-            MetricTile(value: "\(v.filter { $0.state == .live }.count)", label: "linked", icon: "link", tint: Theme.signal)
-            MetricTile(value: "\(v.filter { $0.state == .inRange }.count)", label: "in range", icon: "dot.radiowaves.left.and.right", tint: Theme.accent)
+            MetricTile(value: "\(v.filter { $0.state == .live }.count)", label: "connected", icon: "link", tint: Theme.signal)
+            MetricTile(value: "\(v.filter { $0.state == .inRange }.count)", label: "nearby", icon: "dot.radiowaves.left.and.right", tint: Theme.accent)
             MetricTile(value: "\(v.count)", label: "known", icon: "point.3.connected.trianglepath.dotted", tint: Theme.info)
         }
     }
@@ -52,7 +52,7 @@ struct MeshView: View {
     // MARK: graph
     private func graphCard(_ v: [Vertex]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "Your mesh", trailing: model.scanning ? "scanning" : nil)
+            SectionTitle(text: "Your rescue network", trailing: model.scanning ? "searching" : nil)
             Card(padding: 0) {
                 VStack(spacing: 0) {
                     GeometryReader { geo in
@@ -81,13 +81,13 @@ struct MeshView: View {
                                 Button { selected = vx.id } label: { nodeBadge(vx) }.buttonStyle(.plain).position(pts[i])
                             }
                             if shown.isEmpty {
-                                Text(model.scanning ? "Scanning for RELAY devices…" : "No devices yet.\nStart a scan from Home.")
+                                Text(model.scanning ? "Searching for devices…" : "No devices yet.\nSearch from the Home screen.")
                                     .multilineTextAlignment(.center).font(.system(size: 13)).foregroundColor(Theme.textMuted).position(x: c.x, y: c.y + 78)
                             }
                         }
                     }.frame(height: 330)
                     Hairline()
-                    HStack(spacing: 14) { legend("Live link", .live); legend("In range", .inRange); legend("Seen before", .known); Spacer() }.padding(12)
+                    HStack(spacing: 14) { legend("Connected", .live); legend("Nearby", .inRange); legend("Seen earlier", .known); Spacer() }.padding(12)
                 }
             }
         }
@@ -117,11 +117,11 @@ struct MeshView: View {
             }.padding(.horizontal, 8).padding(.vertical, 3).background(Theme.surface).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
     }
-    private func title(_ n: KnownNode) -> String { n.name ?? (n.bleUUID == nil ? "Member \(n.shortID)" : "Device \(n.shortID)") }
+    private func title(_ n: KnownNode) -> String { n.name ?? (n.bleUUID == nil ? "Team member \(n.shortID)" : "Device \(n.shortID)") }
     private func subtitle(_ vx: Vertex) -> String {
         switch vx.state {
-        case .live: return "linked"
-        case .inRange: return vx.node.lastRSSI.map { "\($0) dBm" } ?? "in range"
+        case .live: return "connected"
+        case .inRange: return vx.node.lastRSSI.map { "\($0) dBm" } ?? "nearby"
         case .known: return vx.node.lastSeen == .distantPast ? "not seen yet" : Friendly.ago(vx.node.lastSeen, now: now)
         }
     }
@@ -140,7 +140,7 @@ struct MeshView: View {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(title(vx.node)).font(.system(size: 16, weight: .semibold)).foregroundColor(Theme.textPrimary)
                                     HStack(spacing: 6) {
-                                        Pill(text: vx.state == .live ? "Linked" : vx.state == .inRange ? "In range" : "Not in range", icon: nil, tint: vx.state == .live ? Theme.signal : vx.state == .inRange ? Theme.accent : Theme.info)
+                                        Pill(text: vx.state == .live ? "Connected" : vx.state == .inRange ? "Nearby" : "Not nearby", icon: nil, tint: vx.state == .live ? Theme.signal : vx.state == .inRange ? Theme.accent : Theme.info)
                                         if vx.node.deviceIDHex != nil { Pill(text: "Verified", icon: "checkmark.seal.fill", tint: Theme.supported) }
                                     }
                                 }
@@ -159,24 +159,24 @@ struct MeshView: View {
     // MARK: carry-forward
     private var carryCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "Carried by this phone")
+            SectionTitle(text: "Passing on")
             Card {
                 VStack(spacing: 0) {
-                    KV(key: "Signed objects stored", value: "\(model.infra.storage?.objectCount ?? 0)")
+                    KV(key: "Items saved on this phone", value: "\(model.infra.storage?.objectCount ?? 0)")
                     Hairline()
-                    KV(key: "Waiting for a peer", value: "\(model.infra.pendingTransfers)", note: "Objects this phone still has to hand over when it next meets a trusted device.")
+                    KV(key: "Waiting to be passed on", value: "\(model.infra.pendingTransfers)", note: "Items this phone will hand to the next trusted device it meets.")
                     Hairline()
-                    KV(key: "Partly received", value: "\(model.infra.storage?.partialCount ?? 0)", note: "Interrupted transfers resume from where they stopped.")
+                    KV(key: "Partly received", value: "\(model.infra.storage?.partialCount ?? 0)", note: "Interrupted transfers carry on from where they stopped.")
                     Hairline()
                     KV(key: "Storage used", value: model.infra.storage.map { "\(Friendly.bytes($0.usedBytes)) of \(Friendly.bytes($0.maxBytes))" } ?? "unknown")
                     Hairline()
-                    KV(key: "Totals across all sessions", value: "\(model.mesh.nodes.reduce(0) { $0 + $1.objectsSent }) sent · \(model.mesh.nodes.reduce(0) { $0 + $1.objectsStored }) received")
+                    KV(key: "Shared so far", value: "\(model.mesh.nodes.reduce(0) { $0 + $1.objectsSent }) sent · \(model.mesh.nodes.reduce(0) { $0 + $1.objectsStored }) received")
                 }
             }
         }
     }
     private var explainer: some View {
-        Text("How this works: RELAY devices carry signed data between each other whenever they meet. A phone can hand objects to a device, walk away, and another phone collects them later. Lines show real Bluetooth links this phone has seen. RELAY does not route messages across several hops.")
+        Text("How it works: every phone and beacon on your team carries updates and passes them on whenever it meets another one. A phone can hand updates to a beacon, walk away, and another phone picks them up later. No internet or mobile signal needed. Lines show real Bluetooth connections this phone has seen.")
             .font(.system(size: 12)).foregroundColor(Theme.textMuted).padding(.horizontal, 4)
     }
 }
@@ -197,16 +197,16 @@ struct NodeDetailSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     HeroCard {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(vertex.state == .live ? "LINKED NOW" : vertex.state == .inRange ? "IN RANGE" : "NOT IN RANGE").font(.system(size: 11, weight: .heavy)).tracking(1.2).foregroundColor(Theme.heroSignal)
-                            Text(n.name ?? (n.bleUUID == nil ? "Workspace member \(n.shortID)" : "RELAY device \(n.shortID)")).font(.system(size: 24, weight: .bold)).foregroundColor(.white)
+                            Text(vertex.state == .live ? "CONNECTED NOW" : vertex.state == .inRange ? "NEARBY" : "NOT NEARBY").font(.system(size: 11, weight: .heavy)).tracking(1.2).foregroundColor(Theme.heroSignal)
+                            Text(n.name ?? (n.bleUUID == nil ? "Team member \(n.shortID)" : "Device \(n.shortID)")).font(.system(size: 24, weight: .bold)).foregroundColor(.white)
                             if vertex.state == .live { let f = model.sessionState.friendly; Text("\(f.title). \(f.detail)").font(.system(size: 14)).foregroundColor(Theme.heroMuted); SessionStepper(stage: model.sessionState.stage).padding(.top, 6) }
                         }
                     }
                     Card {
                         VStack(spacing: 0) {
-                            KV(key: "Trust", value: n.deviceIDHex != nil && n.authenticatedSessions > 0 ? "Verified workspace member" : n.bleUUID == nil ? "Member (credential on file)" : "Not verified yet", tint: n.authenticatedSessions > 0 ? Theme.supported : Theme.attention,
-                               note: n.authenticatedSessions > 0 ? nil : "Trust is only established after a session verifies the device's signature and credential.")
-                            if n.roles != nil { Hairline(); KV(key: "Roles", value: roleText(n.roles ?? 0)) }
+                            KV(key: "Trust", value: n.deviceIDHex != nil && n.authenticatedSessions > 0 ? "Verified team device" : n.bleUUID == nil ? "Team member (not seen yet)" : "Not verified yet", tint: n.authenticatedSessions > 0 ? Theme.supported : Theme.attention,
+                               note: n.authenticatedSessions > 0 ? nil : "A device is only trusted after it proves it belongs to your team.")
+                            if n.roles != nil { Hairline(); KV(key: "What it can do", value: roleText(n.roles ?? 0)) }
                             Hairline()
                             KV(key: "Signal", value: vertex.state == .known ? "not in range" : "\(Friendly.signal(n.lastRSSI).label) · \(n.lastRSSI.map(String.init) ?? "?") dBm", note: "Signal strength, not distance.")
                             Hairline()
@@ -217,23 +217,23 @@ struct NodeDetailSheet: View {
                     }
                     Card {
                         VStack(spacing: 0) {
-                            KV(key: "Sessions", value: "\(n.sessions) (\(n.authenticatedSessions) verified)")
-                            Hairline(); KV(key: "Objects sent to it", value: "\(n.objectsSent)")
-                            Hairline(); KV(key: "Objects received from it", value: "\(n.objectsStored)")
-                            Hairline(); KV(key: "Objects it refused", value: "\(n.objectsRejected)", tint: n.objectsRejected > 0 ? Theme.attention : nil)
-                            Hairline(); KV(key: "Bytes sent / received", value: "\(Friendly.bytes(n.bytesSent)) / \(Friendly.bytes(n.bytesReceived))")
-                            Hairline(); KV(key: "Last session ended", value: n.lastSessionEnd.map { Friendly.ago($0, now: now) } ?? "n/a", note: n.lastCloseReason.map { "Close code \($0)" })
+                            KV(key: "Times connected", value: "\(n.sessions) (\(n.authenticatedSessions) verified)")
+                            Hairline(); KV(key: "Items you gave it", value: "\(n.objectsSent)")
+                            Hairline(); KV(key: "Items it gave you", value: "\(n.objectsStored)")
+                            Hairline(); KV(key: "Items it refused", value: "\(n.objectsRejected)", tint: n.objectsRejected > 0 ? Theme.attention : nil)
+                            Hairline(); KV(key: "Data sent / received", value: "\(Friendly.bytes(n.bytesSent)) / \(Friendly.bytes(n.bytesReceived))")
+                            Hairline(); KV(key: "Last connection ended", value: n.lastSessionEnd.map { Friendly.ago($0, now: now) } ?? "n/a", note: n.lastCloseReason.map { "Close code \($0)" })
                         }
                     }
                     if vertex.state == .live, let caps = model.peerCapabilitiesText.isEmpty ? nil : model.peerCapabilitiesText {
-                        Card { VStack(alignment: .leading, spacing: 6) { Text("Capabilities negotiated").font(.system(size: 14, weight: .semibold)).foregroundColor(Theme.textPrimary); Text(caps).font(.system(size: 12, design: .monospaced)).foregroundColor(Theme.textSecondary) } }
+                        Card { VStack(alignment: .leading, spacing: 6) { Text("What both devices agreed").font(.system(size: 14, weight: .semibold)).foregroundColor(Theme.textPrimary); Text(caps).font(.system(size: 12, design: .monospaced)).foregroundColor(Theme.textSecondary) } }
                     }
                     Card {
                         VStack(spacing: 0) {
                             KV(key: "Device ID", value: n.deviceIDHex ?? "unknown until verified", mono: true)
                             Hairline(); KV(key: "Bluetooth ID (this phone only)", value: n.bleUUID ?? "none", mono: true)
-                            if let t = n.tempIDHex { Hairline(); KV(key: "Advertised temp ID", value: t, mono: true, note: "Rotating and unauthenticated. Never used as identity.") }
-                            if let c = n.capsLow16 { Hairline(); KV(key: "Advertised capability bits", value: String(format: "0x%04X", c), mono: true) }
+                            if let t = n.tempIDHex { Hairline(); KV(key: "Broadcast ID", value: t, mono: true, note: "Changes often. Not proof of who it is.") }
+                            if let c = n.capsLow16 { Hairline(); KV(key: "Broadcast feature code", value: String(format: "0x%04X", c), mono: true) }
                         }
                     }
                     actions
@@ -249,15 +249,15 @@ struct NodeDetailSheet: View {
         if vertex.state == .live {
             Button("Disconnect") { model.disconnect(); dismiss() }.buttonStyle(SecondaryButtonStyle())
         } else if vertex.state == .inRange, let p = peer {
-            Button("Connect and sync") { model.connect(p); dismiss() }.buttonStyle(PrimaryButtonStyle())
+            Button("Connect and share updates") { model.connect(p); dismiss() }.buttonStyle(PrimaryButtonStyle())
         } else {
             Button("Forget this device") { model.mesh.forget(n.id); dismiss() }.buttonStyle(SecondaryButtonStyle())
         }
     }
     private func roleText(_ r: UInt32) -> String {
         var t: [String] = []
-        if r & 0x01 != 0 { t.append("Carry data") }; if r & 0x02 != 0 { t.append("Verify") }; if r & 0x04 != 0 { t.append("Workspace authority") }
-        if r & 0x08 != 0 { t.append("Approve missions") }; if r & 0x10 != 0 { t.append("Provide evidence") }; if r & 0x20 != 0 { t.append("AI provider") }
+        if r & 0x01 != 0 { t.append("Pass updates on") }; if r & 0x02 != 0 { t.append("Check reports") }; if r & 0x04 != 0 { t.append("Team organiser") }
+        if r & 0x08 != 0 { t.append("Approve site checks") }; if r & 0x10 != 0 { t.append("Send field reports") }; if r & 0x20 != 0 { t.append("AI helper") }
         if r & 0x40 != 0 { t.append("Time authority") }; if r & 0x80 != 0 { t.append("Gateway") }
         return t.isEmpty ? "none" : t.joined(separator: ", ")
     }

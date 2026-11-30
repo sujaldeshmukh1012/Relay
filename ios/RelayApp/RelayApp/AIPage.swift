@@ -16,12 +16,12 @@ struct AIPage: View {
     @State private var showSetup = false
 
     var body: some View {
-        Page(title: "AI assistant") {
+        Page(title: "Smart report (AI)") {
             provenance
             if !ai.configured || showSetup { setupCard }
             draftCard
             if !results.isEmpty { resultsCard }
-            Text("The AI only drafts. Its output is stored as Candidate evidence, which can never satisfy a mission. A person must validate each item before it counts. Without internet or without setup, everything else in RELAY keeps working.")
+            Text("The AI only drafts. Its suggestions never count toward a site check until a person confirms them (More > Add a field report). Without internet or AI, everything else keeps working.")
                 .font(.system(size: 12)).foregroundColor(Theme.textMuted).padding(.horizontal, 4)
         }
     }
@@ -30,7 +30,7 @@ struct AIPage: View {
         HeroCard {
             VStack(alignment: .leading, spacing: 8) {
                 Text("WHERE THE AI RUNS").font(.system(size: 11, weight: .heavy)).tracking(1.2).foregroundColor(Theme.heroSignal)
-                Text(ai.configured ? "Cloud: Firebase AI Logic" : "Not set up").font(.system(size: 24, weight: .bold)).foregroundColor(.white)
+                Text(ai.configured ? "Online AI (Google Firebase)" : "Not set up").font(.system(size: 24, weight: .bold)).foregroundColor(.white)
                 Text(ai.configured ? "Model \(ai.model). Sends your text and photo to Google's servers, needs the internet." : "Add a Firebase project to enable cloud AI drafting.").font(.system(size: 14)).foregroundColor(Theme.heroMuted)
                 HStack(spacing: 8) {
                     Pill(text: model.telemetry.connectivity == "Offline" ? "Offline" : "Online", icon: model.telemetry.connectivity == "Offline" ? "wifi.slash" : "wifi", tint: model.telemetry.connectivity == "Offline" ? Theme.heroMuted : Theme.heroSignal)
@@ -59,15 +59,15 @@ struct AIPage: View {
     private var draftCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Draft evidence").font(.system(size: 17, weight: .semibold)).foregroundColor(Theme.textPrimary)
-                Text("Describe what you see, or add a photo of the site. Example: \"North shelter holds about 80 cots, two water tanks are full, the generator is running.\"").font(.system(size: 13)).foregroundColor(Theme.textSecondary)
+                Text("Write a quick report").font(.system(size: 17, weight: .semibold)).foregroundColor(Theme.textPrimary)
+                Text("Describe what you see, or add a photo of the site. Example: \"North shelter has about 80 cots, two water tanks are full, the generator is running.\"").font(.system(size: 13)).foregroundColor(Theme.textSecondary)
                 TextEditor(text: $text).frame(minHeight: 90).padding(6).background(Theme.surfaceRaised).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 HStack(spacing: 10) {
                     PhotosPicker(selection: $photoItem, matching: .images) { Label(image == nil ? "Add photo" : "Change photo", systemImage: "photo").frame(maxWidth: .infinity) }.buttonStyle(SecondaryButtonStyle())
                     if image != nil { Button("Remove") { image = nil; photoItem = nil }.buttonStyle(SecondaryButtonStyle()) }
                 }
                 if let image { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 160).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)) }
-                Button { Task { await run() } } label: { HStack { if ai.busy { ProgressView().tint(Theme.onAccent) }; Text(ai.busy ? "Asking the AI…" : "Draft with AI") } }
+                Button { Task { await run() } } label: { HStack { if ai.busy { ProgressView().tint(Theme.onAccent) }; Text(ai.busy ? "Asking the AI…" : "Create draft with AI") } }
                     .buttonStyle(PrimaryButtonStyle()).disabled(ai.busy || (text.isEmpty && image == nil) || !ai.configured).opacity((ai.busy || (text.isEmpty && image == nil) || !ai.configured) ? 0.5 : 1)
                 if let e = ai.lastError { Text(e).font(.system(size: 13)).foregroundColor(Theme.danger) }
             }
@@ -80,18 +80,18 @@ struct AIPage: View {
 
     private var resultsCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "AI draft", trailing: "\(results.count) item\(results.count == 1 ? "" : "s")")
+            SectionTitle(text: "AI draft report", trailing: "\(results.count) item\(results.count == 1 ? "" : "s")")
             ForEach(results) { o in
                 Card {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack { Text(DemoContract.predicateNames[o.predicate] ?? "Item \(o.predicate)").font(.system(size: 15, weight: .semibold)).foregroundColor(Theme.textPrimary); Spacer(); Text(o.valueText).font(.system(size: 15, weight: .bold)).foregroundColor(Theme.accent) }
-                        HStack(spacing: 8) { Pill(text: "AI confidence: \(o.confidence)", tint: o.confidence == "high" ? Theme.supported : o.confidence == "medium" ? Theme.attention : Theme.info); Pill(text: "Candidate", icon: "sparkles", tint: Theme.signal) }
+                        HStack(spacing: 8) { Pill(text: "AI is \(o.confidence) confidence", tint: o.confidence == "high" ? Theme.supported : o.confidence == "medium" ? Theme.attention : Theme.info); Pill(text: "Suggestion", icon: "sparkles", tint: Theme.signal) }
                         Text(o.rationale).font(.system(size: 13)).foregroundColor(Theme.textSecondary)
                     }
                 }
             }
-            Button(saved ? "Saved as candidates" : "Save as candidate evidence") { save() }.buttonStyle(PrimaryButtonStyle()).disabled(saved || model.contracts.isEmpty).opacity(saved || model.contracts.isEmpty ? 0.5 : 1)
-            Text(model.contracts.isEmpty ? "Create the demo mission first (Missions tab)." : saved ? "Open More > Add evidence to validate each candidate into a real observation." : "Nothing is stored until you tap Save. Saved items are Candidates.").font(.system(size: 12)).foregroundColor(Theme.textMuted).padding(.horizontal, 4)
+            Button(saved ? "Saved as suggestions" : "Save as suggested reports") { save() }.buttonStyle(PrimaryButtonStyle()).disabled(saved || model.contracts.isEmpty).opacity(saved || model.contracts.isEmpty ? 0.5 : 1)
+            Text(model.contracts.isEmpty ? "Create the demo shelter check first (Checks tab)." : saved ? "Open More > Add a field report to confirm each suggestion so it counts." : "Nothing is saved until you tap Save. Saved items are suggestions only.").font(.system(size: 12)).foregroundColor(Theme.textMuted).padding(.horizontal, 4)
         }
     }
 

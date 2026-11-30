@@ -24,8 +24,8 @@ struct RootView: View {
     var body: some View {
         TabView {
             HomeView().tabItem { Label("Home", systemImage: "house.fill") }
-            MeshView().tabItem { Label("Mesh", systemImage: "point.3.connected.trianglepath.dotted") }
-            MissionsView().tabItem { Label("Missions", systemImage: "checklist") }
+            MeshView().tabItem { Label("Network", systemImage: "point.3.connected.trianglepath.dotted") }
+            MissionsView().tabItem { Label("Checks", systemImage: "checklist") }
             CommunicationView().tabItem { Label("Messages", systemImage: "bubble.left.and.bubble.right.fill") }
             MoreView().tabItem { Label("More", systemImage: "ellipsis.circle.fill") }
         }

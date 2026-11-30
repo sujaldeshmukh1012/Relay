@@ -46,15 +46,15 @@ static const char *k_health[] = { "Starting", "Ready", "Discovering", "Connectin
 static const char *health_name(uint8_t h) { return h < 11 ? k_health[h] : "Unknown"; }
 static const char *session_title(uint8_t s) {
   switch (s) {
-    case RELAY_SS_CONNECTED: return "Link open";
-    case RELAY_SS_HELLO_EXCHANGED: case RELAY_SS_VERSION_SELECTED: return "Introducing devices";
-    case RELAY_SS_AUTHENTICATING: return "Verifying identity";
-    case RELAY_SS_AUTHENTICATED: case RELAY_SS_AUTHORIZED: return "Trusted";
-    case RELAY_SS_CAPABILITIES_EXCHANGED: case RELAY_SS_LIMITS_SELECTED: return "Agreeing limits";
-    case RELAY_SS_INVENTORY_EXCHANGED: return "Comparing contents";
-    case RELAY_SS_TRANSFERRING: return "Exchanging objects";
-    case RELAY_SS_CLOSING: case RELAY_SS_CLOSED: return "Session ended";
-    default: return "Not linked";
+    case RELAY_SS_CONNECTED: return "Connected";
+    case RELAY_SS_HELLO_EXCHANGED: case RELAY_SS_VERSION_SELECTED: return "Saying hello";
+    case RELAY_SS_AUTHENTICATING: return "Checking who is who";
+    case RELAY_SS_AUTHENTICATED: case RELAY_SS_AUTHORIZED: return "Trusted device";
+    case RELAY_SS_CAPABILITIES_EXCHANGED: case RELAY_SS_LIMITS_SELECTED: return "Getting ready";
+    case RELAY_SS_INVENTORY_EXCHANGED: return "Checking what is new";
+    case RELAY_SS_TRANSFERRING: return "Sharing updates";
+    case RELAY_SS_CLOSING: case RELAY_SS_CLOSED: return "Connection closed";
+    default: return "Not connected";
   }
 }
 static int session_stage(uint8_t s) {
@@ -70,14 +70,14 @@ static int session_stage(uint8_t s) {
 }
 static void verdict_view(int8_t st, const char **label, const char **sym, uint32_t *col, const char **meaning) {
   switch (st) {
-    case RELAY_S_SUPPORTED:   *label = "Supported";   *sym = LV_SYMBOL_OK;      *col = C_SUPPORTED; *meaning = "All requirements met by accepted evidence."; break;
-    case RELAY_S_INCOMPLETE:  *label = "Incomplete";  *sym = "?";               *col = C_ATTENTION; *meaning = "Some required evidence is still missing."; break;
-    case RELAY_S_BLOCKED:     *label = "Blocked";     *sym = LV_SYMBOL_CLOSE;   *col = C_DANGER;    *meaning = "A requirement failed or a blocker applies."; break;
-    case RELAY_S_CONFLICTED:  *label = "Conflicted";  *sym = LV_SYMBOL_SHUFFLE; *col = C_ATTENTION; *meaning = "Trusted sources contradict each other."; break;
-    case RELAY_S_STALE:       *label = "Stale";       *sym = LV_SYMBOL_REFRESH; *col = C_ATTENTION; *meaning = "Evidence is too old to count."; break;
-    case RELAY_S_UNSUPPORTED: *label = "Unsupported"; *sym = "i";               *col = C_INFO;      *meaning = "This device cannot evaluate part of it."; break;
-    case RELAY_S_INVALID:     *label = "Invalid";     *sym = LV_SYMBOL_CLOSE;   *col = C_DANGER;    *meaning = "The contract failed validation."; break;
-    default:                  *label = "Not checked"; *sym = "-";               *col = C_MUTED;     *meaning = "Not evaluated on this device yet."; break;
+    case RELAY_S_SUPPORTED:   *label = "Ready";       *sym = LV_SYMBOL_OK;      *col = C_SUPPORTED; *meaning = "Everything needed is confirmed."; break;
+    case RELAY_S_INCOMPLETE:  *label = "Waiting for info"; *sym = "?";          *col = C_ATTENTION; *meaning = "Some information is still missing."; break;
+    case RELAY_S_BLOCKED:     *label = "Not ready";    *sym = LV_SYMBOL_CLOSE;   *col = C_DANGER;    *meaning = "Something needed is not OK."; break;
+    case RELAY_S_CONFLICTED:  *label = "Reports disagree"; *sym = LV_SYMBOL_SHUFFLE; *col = C_ATTENTION; *meaning = "Trusted people reported different things."; break;
+    case RELAY_S_STALE:       *label = "Out of date";  *sym = LV_SYMBOL_REFRESH; *col = C_ATTENTION; *meaning = "The latest report is too old."; break;
+    case RELAY_S_UNSUPPORTED: *label = "Can't check here"; *sym = "i";          *col = C_INFO;      *meaning = "This device cannot check part of this."; break;
+    case RELAY_S_INVALID:     *label = "Problem with data"; *sym = LV_SYMBOL_CLOSE; *col = C_DANGER;    *meaning = "The data did not pass its safety checks."; break;
+    default:                  *label = "Checking...";  *sym = "-";               *col = C_MUTED;     *meaning = "Not checked on this device yet."; break;
   }
 }
 static void fmt_dur(char *o, size_t n, uint32_t s) {
@@ -192,79 +192,79 @@ static void scr_home(const relay_status_t *s) {
   char title[40], sub[72], ws[20], up[24], a[16], tmp[32];
   uint32_t subcol = C_HERO_MUTED; fmt_dur(up, sizeof up, uptime_s());
   if (s->health == RELAY_IS_FAULTED) { snprintf(title, sizeof title, "Fault"); snprintf(sub, sizeof sub, "Not advertising. Restart the device."); subcol = 0xFF9EAC; }
-  else if (!s->provisioned) { snprintf(title, sizeof title, "Needs setup"); snprintf(sub, sizeof sub, "Send relay-provision over USB to join a workspace."); subcol = 0xFFD28B; }
-  else if (s->connected) { snprintf(title, sizeof title, "%s", session_title(s->session_state)); hex8(a, s->peer8, 2); snprintf(sub, sizeof sub, s->has_peer ? "Linked to %s...  up %s" : "Phone linked, not verified yet.  up %s", a, up); }
-  else if (s->advertising) { snprintf(title, sizeof title, "Visible to phones"); hex8(ws, s->ws8, 4); snprintf(sub, sizeof sub, "Workspace %s  up %s", ws, up); }
-  else { snprintf(title, sizeof title, "Not visible"); snprintf(sub, sizeof sub, "Bluetooth advertising is off."); }
+  else if (!s->provisioned) { snprintf(title, sizeof title, "Join a team"); snprintf(sub, sizeof sub, "Not on a team yet. Ask your organiser to set this device up."); subcol = 0xFFD28B; }
+  else if (s->connected) { snprintf(title, sizeof title, "%s", session_title(s->session_state)); hex8(a, s->peer8, 2); snprintf(sub, sizeof sub, s->has_peer ? "Connected to %s...  up %s" : "Phone connected, not verified yet.  up %s", a, up); }
+  else if (s->advertising) { snprintf(title, sizeof title, "Ready to connect"); hex8(ws, s->ws8, 4); snprintf(sub, sizeof sub, "Team %s  up %s", ws, up); }
+  else { snprintf(title, sizeof title, "Not visible"); snprintf(sub, sizeof sub, "Phones cannot find this device right now."); }
   header("RELAY POCKET", title, sub, subcol, false);
   lv_obj_t *b = body(124, 32);
   if (!s->provisioned || s->health != RELAY_IS_READY || (s->log_cap && s->log_used * 10 >= s->log_cap * 9)) {
     section(b, "Needs attention"); lv_obj_t *g = group(b);
     if (s->health != RELAY_IS_READY) nav_row(g, LV_SYMBOL_WARNING, C_DANGER, health_name(s->health), "Open Device for details", SCR_DEVICE, true);
-    else if (!s->provisioned) nav_row(g, LV_SYMBOL_WARNING, C_ATTENTION, "Workspace not set up", "See Workspace for the steps", SCR_WORKSPACE, true);
-    else nav_row(g, LV_SYMBOL_WARNING, C_ATTENTION, "Storage almost full", "Older data cannot be freed yet", SCR_DEVICE, true);
+    else if (!s->provisioned) nav_row(g, LV_SYMBOL_WARNING, C_ATTENTION, "Not on a team yet", "Open Team for the steps", SCR_WORKSPACE, true);
+    else nav_row(g, LV_SYMBOL_WARNING, C_ATTENTION, "Storage almost full", "Older items cannot be freed yet", SCR_DEVICE, true);
   }
   lv_obj_t *tiles = lv_obj_create(b); plain(tiles); lv_obj_set_width(tiles, LV_PCT(100)); lv_obj_set_height(tiles, LV_SIZE_CONTENT);
   lv_obj_set_flex_flow(tiles, LV_FLEX_FLOW_ROW_WRAP); lv_obj_set_style_pad_row(tiles, 12, 0); lv_obj_set_style_pad_column(tiles, 12, 0);
-  snprintf(tmp, sizeof tmp, "%u", (unsigned)s->n_contract); tile(tiles, LV_SYMBOL_LIST, C_ACCENT, tmp, "missions");
-  snprintf(tmp, sizeof tmp, "%u", (unsigned)s->n_evidence); tile(tiles, LV_SYMBOL_FILE, C_SIGNAL, tmp, "evidence records");
-  snprintf(tmp, sizeof tmp, "%u/%u", (unsigned)s->objects, (unsigned)RELAY_STORE_MAX_OBJECTS); tile(tiles, LV_SYMBOL_DRIVE, C_INFO, tmp, "objects stored");
+  snprintf(tmp, sizeof tmp, "%u", (unsigned)s->n_contract); tile(tiles, LV_SYMBOL_LIST, C_ACCENT, tmp, "site checks");
+  snprintf(tmp, sizeof tmp, "%u", (unsigned)s->n_evidence); tile(tiles, LV_SYMBOL_FILE, C_SIGNAL, tmp, "field reports");
+  snprintf(tmp, sizeof tmp, "%u/%u", (unsigned)s->objects, (unsigned)RELAY_STORE_MAX_OBJECTS); tile(tiles, LV_SYMBOL_DRIVE, C_INFO, tmp, "items saved");
   if (s->last_stored_s) { char d[24]; uint32_t u = uptime_s(); fmt_dur(d, sizeof d, u > s->last_stored_s ? u - s->last_stored_s : 0); snprintf(tmp, sizeof tmp, "%s", d); } else snprintf(tmp, sizeof tmp, "none");
-  tile(tiles, LV_SYMBOL_REFRESH, C_ATTENTION, tmp, s->last_stored_s ? "since last object" : "objects since boot");
+  tile(tiles, LV_SYMBOL_REFRESH, C_ATTENTION, tmp, s->last_stored_s ? "since last update" : "updates since start");
   lv_obj_t *g = group(b);
   char sub1[48], sub2[48], sub3[48];
   int v_ok = 0, v_inc = 0; for (int i = 0; i < s->n_contracts; i++) { if (s->contracts[i].state == RELAY_S_SUPPORTED) v_ok++; else if (s->contracts[i].state == RELAY_S_INCOMPLETE) v_inc++; }
   int v_unk = 0; for (int i = 0; i < s->n_contracts; i++) if (s->contracts[i].state < 0) v_unk++;
   if (!s->n_contract) snprintf(sub1, sizeof sub1, "None received yet");
-  else if (v_unk == s->n_contracts) snprintf(sub1, sizeof sub1, "Checking %u missions...", (unsigned)s->n_contract);
-  else snprintf(sub1, sizeof sub1, "%d supported, %d incomplete%s", v_ok, v_inc, v_unk ? ", checking more" : "");
-  snprintf(sub2, sizeof sub2, "%s", s->connected ? session_title(s->session_state) : s->advertising ? "Visible, waiting for a phone" : "Not advertising");
-  snprintf(sub3, sizeof sub3, "Memory, temperature, storage");
-  nav_row(g, LV_SYMBOL_LIST, C_ACCENT, "Missions", sub1, SCR_MISSIONS, false);
-  nav_row(g, LV_SYMBOL_BLUETOOTH, C_SIGNAL, "Link", sub2, SCR_LINK, false);
-  nav_row(g, LV_SYMBOL_SETTINGS, C_INFO, "Device", sub3, SCR_DEVICE, false);
-  nav_row(g, LV_SYMBOL_OK, s->provisioned ? C_SUPPORTED : C_ATTENTION, "Workspace", s->provisioned ? "Trusted members and keys" : "Not set up", SCR_WORKSPACE, true);
-  footer("Bluetooth LE only. Internet is never used.");
+  else if (v_unk == s->n_contracts) snprintf(sub1, sizeof sub1, "Checking %u site checks...", (unsigned)s->n_contract);
+  else snprintf(sub1, sizeof sub1, "%d ready, %d waiting%s", v_ok, v_inc, v_unk ? ", checking more" : "");
+  snprintf(sub2, sizeof sub2, "%s", s->connected ? session_title(s->session_state) : s->advertising ? "Waiting for a phone" : "Not visible");
+  snprintf(sub3, sizeof sub3, "Memory, heat and storage");
+  nav_row(g, LV_SYMBOL_LIST, C_ACCENT, "Site checks", sub1, SCR_MISSIONS, false);
+  nav_row(g, LV_SYMBOL_BLUETOOTH, C_SIGNAL, "Connection", sub2, SCR_LINK, false);
+  nav_row(g, LV_SYMBOL_SETTINGS, C_INFO, "This device", sub3, SCR_DEVICE, false);
+  nav_row(g, LV_SYMBOL_OK, s->provisioned ? C_SUPPORTED : C_ATTENTION, "Team", s->provisioned ? "Who this device trusts" : "Not on a team yet", SCR_WORKSPACE, true);
+  footer("Works over Bluetooth. No internet needed.");
 }
 static void scr_missions(const relay_status_t *s) {
   char sub[64]; int ok = 0, inc = 0, unk = 0;
   for (int i = 0; i < s->n_contracts; i++) { int8_t st = s->contracts[i].state; if (st == RELAY_S_SUPPORTED) ok++; else if (st == RELAY_S_INCOMPLETE) inc++; else if (st < 0) unk++; }
-  snprintf(sub, sizeof sub, s->n_contract ? "%d supported, %d incomplete, %d not checked" : "Missions arrive from a phone.", ok, inc, unk);
-  header(NULL, "Missions", sub, C_HERO_MUTED, true); lv_obj_t *b = body(84, 0);
-  if (!s->n_contract) { empty_state(b, "No missions yet", "Connect a phone that holds missions. They are copied here over Bluetooth and checked on this device."); return; }
+  snprintf(sub, sizeof sub, s->n_contract ? "%d ready, %d waiting, %d being checked" : "Site checks arrive from a phone.", ok, inc, unk);
+  header(NULL, "Site checks", sub, C_HERO_MUTED, true); lv_obj_t *b = body(84, 0);
+  if (!s->n_contract) { empty_state(b, "No site checks yet", "Connect a phone that has site checks. They are copied here over Bluetooth and checked on this device."); return; }
   lv_obj_t *g = group(b);
   for (int i = 0; i < s->n_contracts; i++) {
     const char *lab, *sym, *mean; uint32_t col; verdict_view(s->contracts[i].state, &lab, &sym, &col, &mean);
-    char cap[32], pri[48]; const uint8_t *d = s->contracts[i].id4; snprintf(cap, sizeof cap, "Mission %02X%02X%02X%02X", d[0], d[1], d[2], d[3]); snprintf(pri, sizeof pri, "%s  %s", sym, lab);
+    char cap[32], pri[48]; const uint8_t *d = s->contracts[i].id4; snprintf(cap, sizeof cap, "Check %02X%02X%02X%02X", d[0], d[1], d[2], d[3]); snprintf(pri, sizeof pri, "%s  %s", sym, lab);
     kv(g, cap, pri, col, mean, i == s->n_contracts - 1);
   }
-  if (s->n_contract > s->n_contracts) { char t[48]; snprintf(t, sizeof t, "Showing %u of %u missions.", (unsigned)s->n_contracts, (unsigned)s->n_contract); label(b, t, &lv_font_montserrat_12, C_MUTED); }
+  if (s->n_contract > s->n_contracts) { char t[48]; snprintf(t, sizeof t, "Showing %u of %u site checks.", (unsigned)s->n_contracts, (unsigned)s->n_contract); label(b, t, &lv_font_montserrat_12, C_MUTED); }
 }
 static void scr_link(const relay_status_t *s) {
-  char sub[64]; snprintf(sub, sizeof sub, "%s", s->connected ? session_title(s->session_state) : s->advertising ? "Visible. Waiting for a phone to connect." : "Not advertising");
-  header(NULL, "Link", sub, s->connected ? C_HERO_SIGNAL : C_HERO_MUTED, true); lv_obj_t *b = body(84, 0);
-  static const char *steps[] = { "Link open", "Verify identity", "Check trust", "Agree limits", "Compare contents", "Exchange objects" };
+  char sub[64]; snprintf(sub, sizeof sub, "%s", s->connected ? session_title(s->session_state) : s->advertising ? "Ready. Waiting for a phone to connect." : "Not visible to phones");
+  header(NULL, "Connection", sub, s->connected ? C_HERO_SIGNAL : C_HERO_MUTED, true); lv_obj_t *b = body(84, 0);
+  static const char *steps[] = { "Connect", "Verify who is who", "Trust the device", "Get ready", "Check what is new", "Share updates" };
   int stage = s->connected ? session_stage(s->session_state) : -1;
-  section(b, "Session steps"); lv_obj_t *g = group(b); s_key_w = 200;
+  section(b, "Steps"); lv_obj_t *g = group(b); s_key_w = 200;
   for (int i = 0; i < 6; i++) {
     const char *sym = i < stage ? LV_SYMBOL_OK : i == stage ? LV_SYMBOL_PLAY : "-"; uint32_t col = i < stage ? C_SUPPORTED : i == stage ? C_SIGNAL : C_MUTED;
     char t[40]; snprintf(t, sizeof t, "%s  %s", sym, steps[i]); kv(g, t, i < stage ? "done" : i == stage ? "now" : "", col, NULL, i == 5);
   }
   s_key_w = 112;
   section(b, "Connection"); lv_obj_t *c = group(b); char t[48];
-  kv(c, "Bluetooth", s->connected ? "Connected" : s->advertising ? "Advertising" : "Off", s->connected ? C_SIGNAL : s->advertising ? C_TEXT : C_DANGER, "This device waits for phones. It never scans.", false);
-  if (s->has_peer) { char a[20]; hex8(a, s->peer8, 8); kv(c, "Phone ID", a, C_TEXT, "Verified workspace member", false); } else kv(c, "Phone ID", s->connected ? "not verified yet" : "none", C_MUTED, NULL, false);
+  kv(c, "Bluetooth", s->connected ? "Connected" : s->advertising ? "Ready" : "Off", s->connected ? C_SIGNAL : s->advertising ? C_TEXT : C_DANGER, "This device waits for phones to connect to it.", false);
+  if (s->has_peer) { char a[20]; hex8(a, s->peer8, 8); kv(c, "Phone ID", a, C_TEXT, "Verified: on your team", false); } else kv(c, "Phone ID", s->connected ? "not verified yet" : "none", C_MUTED, NULL, false);
   if (s->rssi_ok) { const char *q = s->rssi >= -55 ? "Excellent" : s->rssi >= -67 ? "Good" : s->rssi >= -80 ? "Fair" : "Weak"; snprintf(t, sizeof t, "%s, %d dBm", q, (int)s->rssi); kv(c, "Signal", t, C_TEXT, "Strength, not distance.", false); }
   else kv(c, "Signal", "n/a", C_MUTED, NULL, false);
   snprintf(t, sizeof t, "%u bytes", (unsigned)s->att); kv(c, "Packet size", s->connected ? t : "n/a", C_TEXT, NULL, false);
-  snprintf(t, sizeof t, "%u saved, %u refused", (unsigned)s->stored, (unsigned)s->rejected); kv(c, "This session", s->connected ? t : "n/a", s->rejected ? C_ATTENTION : C_TEXT, "Objects received from the phone.", true);
+  snprintf(t, sizeof t, "%u saved, %u refused", (unsigned)s->stored, (unsigned)s->rejected); kv(c, "This connection", s->connected ? t : "n/a", s->rejected ? C_ATTENTION : C_TEXT, "Items received from the phone.", true);
 }
 static void scr_device(const relay_status_t *s) {
-  header(NULL, "Device", "Live readings from this board", C_HERO_MUTED, true); lv_obj_t *b = body(84, 0);
+  header(NULL, "This device", "Live readings from this beacon", C_HERO_MUTED, true); lv_obj_t *b = body(84, 0);
   char t[64], u[24], id[20], mac[24]; uint8_t m[6] = { 0 }; esp_read_mac(m, ESP_MAC_BT); snprintf(mac, sizeof mac, "%02X:%02X:%02X:%02X:%02X:%02X", m[0], m[1], m[2], m[3], m[4], m[5]); hex8(id, s->device_id8, 8);
   esp_chip_info_t ci; esp_chip_info(&ci); uint32_t fl = 0; esp_flash_get_size(NULL, &fl);
   lv_obj_t *g = group(b);
-  kv(g, "Device ID", id, C_TEXT, "Identity key fingerprint.", false);
+  kv(g, "Device ID", id, C_TEXT, "This beacon's ID on the team.", false);
   kv(g, "Bluetooth address", mac, C_TEXT, NULL, false);
   snprintf(t, sizeof t, "ESP32-S3 rev %d.%d, %d cores", ci.revision / 100, ci.revision % 100, ci.cores); kv(g, "Chip", t, C_TEXT, NULL, false);
   snprintf(t, sizeof t, "%d MHz", CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ); kv(g, "CPU speed", t, C_TEXT, NULL, false);
@@ -276,26 +276,26 @@ static void scr_device(const relay_status_t *s) {
   snprintf(t, sizeof t, "%.1f of %.0f MB free", heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1048576.0, heap_caps_get_total_size(MALLOC_CAP_SPIRAM) / 1048576.0); kv(g, "Extra memory", t, C_TEXT, NULL, false);
   snprintf(t, sizeof t, "%u MB", (unsigned)(fl / 1048576)); kv(g, "Flash", t, C_TEXT, NULL, false);
   unsigned pct = s->log_cap ? (unsigned)((uint64_t)s->log_used * 100 / s->log_cap) : 0;
-  snprintf(t, sizeof t, "%u of %u objects", (unsigned)s->objects, (unsigned)RELAY_STORE_MAX_OBJECTS); { char n3[96]; snprintf(n3, sizeof n3, "Log is %u%% full (%u of %u KB). No compaction yet.", pct, (unsigned)(s->log_used / 1024), (unsigned)(s->log_cap / 1024)); kv(g, "Storage", t, pct >= 90 ? C_ATTENTION : C_TEXT, n3, false); }
+  snprintf(t, sizeof t, "%u of %u items", (unsigned)s->objects, (unsigned)RELAY_STORE_MAX_OBJECTS); { char n3[96]; snprintf(n3, sizeof n3, "%u%% full (%u of %u KB). Old items cannot be cleared yet.", pct, (unsigned)(s->log_used / 1024), (unsigned)(s->log_cap / 1024)); kv(g, "Storage", t, pct >= 90 ? C_ATTENTION : C_TEXT, n3, false); }
   const esp_app_desc_t *d = esp_app_get_description(); snprintf(t, sizeof t, "%.20s", d->version); { char n4[48]; snprintf(n4, sizeof n4, "Built %.11s", d->date); kv(g, "Firmware", t, C_TEXT, n4, false); }
-  kv(g, "Node state", health_name(s->health), s->health == RELAY_IS_READY ? C_SUPPORTED : C_DANGER, NULL, true);
+  kv(g, "Status", health_name(s->health), s->health == RELAY_IS_READY ? C_SUPPORTED : C_DANGER, NULL, true);
 }
 static void scr_workspace(const relay_status_t *s) {
-  header(NULL, "Workspace", s->provisioned ? "This device trusts one workspace" : "No workspace yet", s->provisioned ? C_HERO_MUTED : 0xFFD28B, true); lv_obj_t *b = body(84, 0);
-  if (!s->provisioned) { empty_state(b, "Not set up", "1. Make a credential with relay-tool provision-blob.\n2. Send it with provision_esp32.py over USB.\nThen this screen shows the workspace and its members."); return; }
+  header(NULL, "Team", s->provisioned ? "This device trusts one team" : "Not on a team yet", s->provisioned ? C_HERO_MUTED : 0xFFD28B, true); lv_obj_t *b = body(84, 0);
+  if (!s->provisioned) { empty_state(b, "Not on a team yet", "Ask your team organiser to add this device. When it joins, this screen shows your team and its members."); return; }
   char t[40]; lv_obj_t *g = group(b);
-  kv(g, "Status", "Trusted", C_SUPPORTED, "Only devices with a credential signed by the authority are accepted.", false);
-  hex8(t, s->ws8, 8); kv(g, "Workspace ID", t, C_TEXT, NULL, false);
-  hex8(t, s->auth8, 8); kv(g, "Authority", t, C_TEXT, "Key that signs every credential.", false);
-  snprintf(t, sizeof t, "%u", (unsigned)s->policy_epoch); kv(g, "Policy epoch", t, C_TEXT, "Raised by signed workspace updates.", false);
-  snprintf(t, sizeof t, "%u", (unsigned)s->n_members); kv(g, "Known members", t, C_TEXT, NULL, true);
+  kv(g, "Status", "On the team", C_SUPPORTED, "Only devices invited by your organiser are trusted.", false);
+  hex8(t, s->ws8, 8); kv(g, "Team ID", t, C_TEXT, NULL, false);
+  hex8(t, s->auth8, 8); kv(g, "Organiser", t, C_TEXT, "The key that invites every device.", false);
+  snprintf(t, sizeof t, "%u", (unsigned)s->policy_epoch); kv(g, "Team version", t, C_TEXT, "Goes up when the organiser updates the team.", false);
+  snprintf(t, sizeof t, "%u", (unsigned)s->n_members); kv(g, "Known devices", t, C_TEXT, NULL, true);
   if (s->n_members) {
-    section(b, "Members"); lv_obj_t *m = group(b);
+    section(b, "Team devices"); lv_obj_t *m = group(b);
     int shown = s->n_members < RELAY_UI_MAX_MEMBERS ? s->n_members : RELAY_UI_MAX_MEMBERS;
     for (int i = 0; i < shown; i++) {
       char k[24], r[48]; const uint8_t *id = s->members[i].id4; uint32_t ro = s->members[i].roles;
       snprintf(k, sizeof k, "%02X%02X%02X%02X", id[0], id[1], id[2], id[3]);
-      snprintf(r, sizeof r, "%s%s%s%s", (ro & 0x01) ? "carry " : "", (ro & 0x02) ? "verify " : "", (ro & 0x08) ? "approve " : "", (ro & 0x10) ? "evidence" : "");
+      snprintf(r, sizeof r, "%s%s%s%s", (ro & 0x01) ? "relay " : "", (ro & 0x02) ? "check " : "", (ro & 0x08) ? "approve " : "", (ro & 0x10) ? "reports" : "");
       kv(m, k, r[0] ? r : "member", C_TEXT, NULL, i == shown - 1);
     }
   }

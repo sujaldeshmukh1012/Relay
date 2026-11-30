@@ -158,7 +158,7 @@ final class AppModel: ObservableObject {
     func stopScan() { scanning = false; central.stopScan() }
 
     func connect(_ p: RelayBLECentral.DiscoveredPeer) {
-        guard node?.trust != nil else { banner = "Import workspace trust first (Infrastructure tab)."; return }
+        guard node?.trust != nil else { banner = "Join a team first: More > Settings & team > Add team invite."; return }
         central.onReady = { [weak self] in self?.startSession() }
         log("connecting \(p.id.uuidString.prefix(8))")
         connectedBLE = p.id.uuidString; sessionRecorded = false; mesh.noteSessionStart(uuid: p.id.uuidString)
@@ -188,15 +188,15 @@ final class AppModel: ObservableObject {
         case .peerAuthenticated(let id, let epoch):
             connectedPeerID = id.hex; connectedPeerTrusted = true; log("peer authenticated \(id.hex.prefix(12)) policy epoch \(epoch)")
             if let u = connectedBLE { mesh.noteAuthenticated(uuid: u, deviceID: id.hex, roles: node?.trust?.members[id]?.roles) }
-            note("Verified device \(id.hex.prefix(8).uppercased()) is a trusted workspace member", icon: "checkmark.seal.fill", tone: .ok)
+            note("Verified: device \(id.hex.prefix(8).uppercased()) is on your team", icon: "checkmark.seal.fill", tone: .ok)
         case .incompatible(let why): log("INCOMPATIBLE: \(why)"); banner = "Peer incompatible: \(why)"
         case .objectStored(let id, let t, _): log("stored \(id.hex.prefix(12)) type \(t) (durable) -> DURABLY_STORED ack sent")
-            lastSyncAt = Date(); note("Received and saved a \(Self.typeName(t)) (\(id.hex.prefix(6)))", icon: "tray.and.arrow.down.fill", tone: .ok)
+            lastSyncAt = Date(); note("Received a new \(Self.typeName(t)) (\(id.hex.prefix(6)))", icon: "tray.and.arrow.down.fill", tone: .ok)
         case .relayAck(let id): log("relay ACK for \(id.hex.prefix(12)) (NOT destination delivery)")
-            lastSyncAt = Date(); note("A nearby device saved object \(id.hex.prefix(6)) (stored, not yet delivered to its destination)", icon: "arrow.up.circle.fill", tone: .signal)
+            lastSyncAt = Date(); note("Handed item \(id.hex.prefix(6)) to a nearby device. It will carry it onward.", icon: "arrow.up.circle.fill", tone: .signal)
         case .destinationAck(let id): log("destination ACK for \(id.hex.prefix(12))")
         case .objectRejected(let id, let c): log("rejected \(id.hex.prefix(12)): \(c.symbol)")
-            note("Object \(id.hex.prefix(6)) was refused (\(c.symbol))", icon: "xmark.octagon.fill", tone: .bad)
+            note("A nearby device refused item \(id.hex.prefix(6)) (\(c.symbol))", icon: "xmark.octagon.fill", tone: .bad)
         case .error(let err): log("error \(err)")
         case .closed(let r): log("session closed (reason \(r))"); connectedPeerTrusted = false
             recordSessionEnd(reason: r)
@@ -216,18 +216,28 @@ final class AppModel: ObservableObject {
         let st = s.stats
         mesh.noteSessionEnd(uuid: u, sent: st.controlBytesSent + st.dataBytesSent + st.statusBytesSent, received: st.controlBytesReceived + st.dataBytesReceived + st.statusBytesReceived,
                             objSent: st.objectsSent, objStored: st.objectsStored, objRejected: st.objectsRejected, reason: reason)
-        note("Session ended: \(st.objectsSent) object(s) sent, \(st.objectsStored) received", icon: "link.badge.plus", tone: .neutral)
+        note("Connection closed. Shared \(st.objectsSent), received \(st.objectsStored).", icon: "link.badge.plus", tone: .neutral)
+    }
+
+    static func friendlyTransfer(_ s: String) -> String {
+        let l = s.lowercased()
+        if l.contains("durably") { return "Handed to a device" }
+        if l.contains("destination") { return "Delivered" }
+        if l.contains("rejected") { return "Refused" }
+        if l.contains("queued") || l.contains("created") { return "Waiting" }
+        if l.contains("transferring") { return "Sending" }
+        return s.capitalized
     }
 
     static func typeName(_ t: UInt16) -> String {
         switch t {
-        case MessageType.missionContract.rawValue: return "mission"
-        case MessageType.evidenceAtom.rawValue: return "evidence record"
+        case MessageType.missionContract.rawValue: return "site check"
+        case MessageType.evidenceAtom.rawValue: return "field report"
         case MessageType.message.rawValue: return "message"
-        case MessageType.workspaceUpdate.rawValue: return "workspace update"
-        case MessageType.proofCapsule.rawValue: return "proof capsule"
-        case MessageType.verificationResult.rawValue: return "verification result"
-        default: return "object (type \(t))"
+        case MessageType.workspaceUpdate.rawValue: return "team update"
+        case MessageType.proofCapsule.rawValue: return "partial check"
+        case MessageType.verificationResult.rawValue: return "check result"
+        default: return "item (type \(t))"
         }
     }
 
@@ -240,20 +250,20 @@ final class AppModel: ObservableObject {
         let tstates = node.store.transferStates()
         func status(_ id: Data) -> String {
             let mine = tstates.filter { $0.object == id }
-            if mine.isEmpty { return "stored locally (no peer yet)" }
+            if mine.isEmpty { return "Saved on this phone, waiting for a device to pass it to" }
             return mine.map { s -> String in
                 switch s.state {
-                case .durablyAckedRelay: return "durably stored by peer \(s.peer.hex.prefix(6)) (relay ACK)"
-                case .destinationAcked: return "applied by destination \(s.peer.hex.prefix(6))"
-                case .rejected: return "rejected by \(s.peer.hex.prefix(6))"
+                case .durablyAckedRelay: return "Handed to device \(s.peer.hex.prefix(4).uppercased()), which will carry it onward"
+                case .destinationAcked: return "Delivered to its destination (\(s.peer.hex.prefix(4).uppercased()))"
+                case .rejected: return "Refused by device \(s.peer.hex.prefix(4).uppercased())"
                 default: return "\(s.state) \(s.peer.hex.prefix(6))" }
             }.joined(separator: "; ")
         }
         messages = node.objects(ofType: .message).compactMap { o in
-            (try? MessagePayload(payload: o.payload)).map { MessageRow(id: o.objectID, body: $0.body, origin: o.origin.hex.prefix(8) + "…", mine: o.origin == me, status: o.origin == me ? status(o.objectID) : "received, durably stored") }
+            (try? MessagePayload(payload: o.payload)).map { MessageRow(id: o.objectID, body: $0.body, origin: o.origin.hex.prefix(8) + "…", mine: o.origin == me, status: o.origin == me ? status(o.objectID) : "Received and saved on this phone") }
         }.sorted { $0.id.lexicographicallyPrecedes($1.id) }
-        transfers = tstates.map { TransferRow(id: $0.object.hex + $0.peer.hex, object: $0.object.hex.prefix(12) + "…", peer: $0.peer.hex.prefix(8) + "…", state: "\($0.state)") }
-            + node.store.partialIDs().map { TransferRow(id: "p" + $0.hex, object: $0.hex.prefix(12) + "…", peer: "-", state: "partial (resumable)") }
+        transfers = tstates.map { TransferRow(id: $0.object.hex + $0.peer.hex, object: $0.object.hex.prefix(12) + "…", peer: $0.peer.hex.prefix(8) + "…", state: Self.friendlyTransfer("\($0.state)")) }
+            + node.store.partialIDs().map { TransferRow(id: "p" + $0.hex, object: $0.hex.prefix(12) + "…", peer: "-", state: "Partly received, will continue") }
         // missions
         let capsuleObjs = node.objects(ofType: .proofCapsule)
         contracts = node.objects(ofType: .missionContract).compactMap { co -> ContractRow? in
@@ -321,7 +331,7 @@ final class AppModel: ObservableObject {
     func mergeCapsules(_ contract: Data) {
         guard let node, let t = node.trust, let c = node.loadContract(contract) else { return }
         let caps = node.objects(ofType: .proofCapsule).compactMap { try? ProofCapsule(object: $0) }.filter { $0.contractID == contract }
-        guard caps.count >= 2 else { banner = "Need at least two capsules to merge."; return }
+        guard caps.count >= 2 else { banner = "Need at least two partial checks to combine."; return }
         do {
             let ctx = caps[0].context
             let same = caps.filter { $0.context.encoded == ctx.encoded }
@@ -380,7 +390,7 @@ final class AppModel: ObservableObject {
         do {
             let ev = try node.createEvidence(entity: DemoContract.entity, predicate: o.predicate, value: value, unit: unit, confirmation: .candidate, observation: Data(ascii.utf8))
             log("AI candidate evidence \(ev.objectID.hex.prefix(12)) predicate \(o.predicate)")
-            note("Saved an AI-drafted candidate: \(DemoContract.predicateNames[o.predicate] ?? "item")", icon: "sparkles", tone: .signal)
+            note("Saved an AI suggestion: \(DemoContract.predicateNames[o.predicate] ?? "item")", icon: "sparkles", tone: .signal)
         } catch { banner = "\(error)" }
         refresh()
     }
@@ -439,15 +449,15 @@ extension SessionState {
     /// Plain-language description of the link state (protocol names stay in Diagnostics).
     var friendly: (title: String, detail: String) {
         switch self {
-        case .disconnected: return ("Not linked", "No active connection.")
-        case .connected: return ("Link open", "Bluetooth link established, introducing devices.")
-        case .helloExchanged, .versionSelected: return ("Introducing devices", "Agreeing on a protocol version.")
-        case .authenticating: return ("Verifying identity", "Each device proves its key to the other.")
-        case .authenticated, .authorized: return ("Trusted", "Both devices belong to this workspace.")
-        case .capabilitiesExchanged, .limitsSelected: return ("Agreeing limits", "Comparing what each device can handle.")
-        case .inventoryExchanged: return ("Comparing contents", "Working out which objects each side is missing.")
-        case .transferring: return ("Exchanging objects", "Signed objects are moving over Bluetooth.")
-        case .closing, .closed: return ("Session ended", "The link was closed.")
+        case .disconnected: return ("Not connected", "No active connection.")
+        case .connected: return ("Connected", "Bluetooth connection is open.")
+        case .helloExchanged, .versionSelected: return ("Saying hello", "The two devices are introducing themselves.")
+        case .authenticating: return ("Checking who is who", "Each device proves it belongs to your team.")
+        case .authenticated, .authorized: return ("Trusted device", "Both devices are on the same team.")
+        case .capabilitiesExchanged, .limitsSelected: return ("Getting ready", "Agreeing how much each device can handle.")
+        case .inventoryExchanged: return ("Checking what is new", "Working out which updates each side is missing.")
+        case .transferring: return ("Sharing updates", "Updates are moving between the devices.")
+        case .closing, .closed: return ("Connection closed", "The devices disconnected.")
         }
     }
     /// 0...5 progress through link -> identity -> trust -> limits -> contents -> exchange.
