@@ -24,6 +24,10 @@
 	<string>RELAY uses Bluetooth to exchange signed objects with nearby RELAY devices. No data leaves the local link.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>RELAY shows this phone's position on the Home screen. Location stays on this phone and is never added to evidence or sent to other devices.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>RELAY records up to 10 seconds of your voice so it can turn it into text. The audio stays on this phone.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>RELAY turns your voice into text on this phone so the words can be sent to your team.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

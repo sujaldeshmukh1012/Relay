@@ -54,7 +54,7 @@ final class AutoMesh: ObservableObject {
         }
         if let id = current { lastSynced[id] = now; current = nil; sessionBegan = nil }      // the session ended by itself
         if m.linkState == "idle" { m.startScan() }                                          // keep searching
-        let ready = m.peers.filter { now.timeIntervalSince($0.lastSeen) < 15 && (lastSynced[$0.id].map { now.timeIntervalSince($0) > cooldown } ?? true) }
+        let ready = m.peers.filter { !m.mesh.isBlocked($0.id.uuidString) && now.timeIntervalSince($0.lastSeen) < 15 && (lastSynced[$0.id].map { now.timeIntervalSince($0) > cooldown } ?? true) }
         if let p = ready.max(by: { $0.rssi < $1.rssi }), m.linkState == "scanning" || m.linkState == "idle" {
             current = p.id; sessionBegan = now; lastActivity = now; lastCounters = -1
             status = "Found a nearby device. Sharing…"

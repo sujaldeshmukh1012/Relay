@@ -24,6 +24,10 @@
 	<string>RELAY Lite uses Bluetooth to pass messages to nearby team devices. No data leaves the local link unless you enable the cloud relay.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>RELAY Lite shows this phone's position on the Network screen. Location stays on this phone.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>RELAY Lite records up to 10 seconds of your voice so it can turn it into text. The audio stays on this phone.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>RELAY Lite turns your voice into text on this phone so the words can be sent to your team.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -17,7 +17,7 @@ struct MeshView: View {
     private var vertices: [Vertex] {
         let live = model.sessionState.isLive ? model.connectedBLE : nil
         let seen = Set(model.peers.filter { now.timeIntervalSince($0.lastSeen) < 20 }.map { $0.id.uuidString })
-        let list = model.mesh.nodes.map { n -> Vertex in
+        let list = model.mesh.nodes.filter { $0.blocked != true }.map { n -> Vertex in
             let st: LinkState = (n.bleUUID != nil && n.bleUUID == live) ? .live : (n.bleUUID.map { seen.contains($0) } ?? false) ? .inRange : .known
             return Vertex(id: n.id, node: n, state: st)
         }
@@ -29,8 +29,10 @@ struct MeshView: View {
         let v = vertices
         Screen(title: "Network") {
             summary(v)
+            Button(model.scanning ? "Stop searching" : "Search for devices") { model.scanning ? model.stopScan() : model.startScan() }.buttonStyle(SecondaryButtonStyle())
             graphCard(v)
             if !v.isEmpty { nodeList(v) }
+            forgottenCard
             carryCard
             explainer
         }
@@ -156,6 +158,28 @@ struct MeshView: View {
         }
     }
 
+    // MARK: forgotten devices
+    @ViewBuilder private var forgottenCard: some View {
+        let blocked = model.mesh.nodes.filter { $0.blocked == true }
+        if !blocked.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionTitle(text: "Forgotten devices", trailing: "\(blocked.count)")
+                Card(padding: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(blocked.enumerated()), id: \.element.id) { i, n in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) { Text(title(n)).font(.system(size: 15, weight: .semibold)).foregroundColor(Theme.textPrimary); Text("Not connected to automatically").font(.system(size: 12)).foregroundColor(Theme.textMuted) }
+                                Spacer()
+                                Button("Allow again") { model.mesh.setBlocked(n.id, false) }.font(.system(size: 14, weight: .semibold))
+                            }.padding(14)
+                            if i < blocked.count - 1 { Hairline() }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: carry-forward
     private var carryCard: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -246,12 +270,18 @@ struct NodeDetailSheet: View {
     }
 
     @ViewBuilder private var actions: some View {
-        if vertex.state == .live {
-            Button("Disconnect") { model.disconnect(); dismiss() }.buttonStyle(SecondaryButtonStyle())
-        } else if vertex.state == .inRange, let p = peer {
-            Button("Connect and share updates") { model.connect(p); dismiss() }.buttonStyle(PrimaryButtonStyle())
-        } else {
-            Button("Forget this device") { model.mesh.forget(n.id); dismiss() }.buttonStyle(SecondaryButtonStyle())
+        VStack(spacing: 10) {
+            if vertex.state == .live {
+                Button("Disconnect") { model.disconnect(); dismiss() }.buttonStyle(PrimaryButtonStyle())
+            } else if vertex.state == .inRange, let p = peer {
+                Button("Connect and share updates") { model.connect(p); dismiss() }.buttonStyle(PrimaryButtonStyle())
+            }
+            if n.bleUUID != nil {
+                Button("Forget this device") { if vertex.state == .live { model.disconnect() }; model.mesh.setBlocked(n.id, true); dismiss() }.buttonStyle(SecondaryButtonStyle())
+                Text("Forgetting stops this phone from connecting to it automatically. You can allow it again from the Network screen.").font(.system(size: 12)).foregroundColor(Theme.textMuted)
+            } else {
+                Button("Remove from list") { model.mesh.forget(n.id); dismiss() }.buttonStyle(SecondaryButtonStyle())
+            }
         }
     }
     private func roleText(_ r: UInt32) -> String {

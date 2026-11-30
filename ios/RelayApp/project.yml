@@ -54,6 +54,8 @@ targets:
           - UIInterfaceOrientationPortrait
         NSBluetoothAlwaysUsageDescription: "RELAY uses Bluetooth to exchange signed objects with nearby RELAY devices. No data leaves the local link."
         NSLocationWhenInUseUsageDescription: "RELAY shows this phone's position on the Home screen. Location stays on this phone and is never added to evidence or sent to other devices."
+        NSMicrophoneUsageDescription: "RELAY records up to 10 seconds of your voice so it can turn it into text. The audio stays on this phone."
+        NSSpeechRecognitionUsageDescription: "RELAY turns your voice into text on this phone so the words can be sent to your team."
         UIRequiredDeviceCapabilities:
           - bluetooth-le
   RelayLite:
@@ -99,6 +101,8 @@ targets:
           - UIInterfaceOrientationPortrait
         NSBluetoothAlwaysUsageDescription: "RELAY Lite uses Bluetooth to pass messages to nearby team devices. No data leaves the local link unless you enable the cloud relay."
         NSLocationWhenInUseUsageDescription: "RELAY Lite shows this phone's position on the Network screen. Location stays on this phone."
+        NSMicrophoneUsageDescription: "RELAY Lite records up to 10 seconds of your voice so it can turn it into text. The audio stays on this phone."
+        NSSpeechRecognitionUsageDescription: "RELAY Lite turns your voice into text on this phone so the words can be sent to your team."
         UIRequiredDeviceCapabilities:
           - bluetooth-le
         UIBackgroundModes:

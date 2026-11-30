@@ -128,6 +128,7 @@ struct LiteMessagesView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Broadcast to everyone").font(.system(size: 16, weight: .semibold)).foregroundColor(Theme.textPrimary)
                     TextField("Write an update or instruction", text: $text, axis: .vertical).lineLimit(1...4).textFieldStyle(.roundedBorder)
+                    VoiceBar(text: $text)
                     Toggle("IMPORTANT alert", isOn: $asAlert).tint(Theme.danger).font(.system(size: 14))
                     Toggle("Include my location", isOn: $attachLocation).tint(Theme.signal).font(.system(size: 14))
                         .onChange(of: attachLocation) { on in if on { model.telemetry.enableLocation() } }
@@ -169,6 +170,7 @@ struct LiteMessagesView: View {
                 FlowChips(items: Self.needChoices, selected: $needs)
                 Stepper("People with you: \(people)", value: $people, in: 1...200)
                 TextField("Anything else the admin should know", text: $text, axis: .vertical).lineLimit(1...4).textFieldStyle(.roundedBorder)
+                VoiceBar(text: $text)
                 Toggle("Include my location", isOn: $includeLocation).tint(Theme.signal)
                     .onChange(of: includeLocation) { on in if on { model.telemetry.enableLocation() } }
                 if includeLocation, let l = model.telemetry.location { Text(String(format: "Will share %.5f, %.5f (about %.0f m accuracy)", l.coordinate.latitude, l.coordinate.longitude, l.horizontalAccuracy)).font(.system(size: 12)).foregroundColor(Theme.textMuted) }

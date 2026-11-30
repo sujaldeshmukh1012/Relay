@@ -142,9 +142,19 @@ struct Screen<Content: View>: View {
             }
             .background(Theme.bg.ignoresSafeArea())
             .navigationTitle(title).navigationBarTitleDisplayMode(.large)
+            .keyboardDismissable()
         }
     }
 }
+
+/// Lets people close the keyboard: drag the page, or tap Done above the keyboard (multi-line fields use Return for a new line).
+extension View {
+    func keyboardDismissable() -> some View {
+        self.scrollDismissesKeyboard(.interactively)
+            .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { hideKeyboard() }.fontWeight(.semibold) } }
+    }
+}
+func hideKeyboard() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
 
 /// Pushed page inside an existing NavigationStack (no stack of its own).
 struct Page<Content: View>: View {
@@ -155,6 +165,7 @@ struct Page<Content: View>: View {
             VStack(alignment: .leading, spacing: 18) { BannerView(); content }.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 30)
         }
         .background(Theme.bg.ignoresSafeArea()).navigationTitle(title).navigationBarTitleDisplayMode(.large)
+        .keyboardDismissable()
     }
 }
 

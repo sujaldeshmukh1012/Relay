@@ -46,11 +46,13 @@
 		D35CC170DCAD9BDD0F5D820E /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE28C7E2988B5A5DE17E2E83 /* AppModel.swift */; };
 		D4664E7ECC5765A4BC589102 /* MoreViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD56FF088E27BACD6B11A0F5 /* MoreViews.swift */; };
 		E0EE24DE5A1017B10C39846A /* RelayProsp in Frameworks */ = {isa = PBXBuildFile; productRef = 0D861D2BD4A0BD3E363AF853 /* RelayProsp */; };
+		E8B4FA71C3DDB39DB81CB9DF /* VoiceInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83A69281265CD9DA9860771A /* VoiceInput.swift */; };
 		EE3272396B61F083B6C7B8C3 /* RelayKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4946A8CB748DDA44834C5C22 /* RelayKit */; };
 		F086B57E30848856906FF179 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE28C7E2988B5A5DE17E2E83 /* AppModel.swift */; };
 		F2D1825164DD059F2E4E0FD4 /* MeshStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E367F26AD1C7D8C016CC8A87 /* MeshStore.swift */; };
 		F57E15D71F647DDB70D458F1 /* RelayFabric in Frameworks */ = {isa = PBXBuildFile; productRef = CE83B807F4040E4162DE50AD /* RelayFabric */; };
 		F592040D724C4AE09A425ADE /* RelayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E98E4706715896511EA163AF /* RelayApp.swift */; };
+		FF9FD5FA2606FC3537E42BFF /* VoiceInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83A69281265CD9DA9860771A /* VoiceInput.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -66,6 +68,7 @@
 		7958C35229345A77ED9F711F /* Telemetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Telemetry.swift; sourceTree = "<group>"; };
 		79AFFC1C1BB631A83D084E97 /* RelayLite.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RelayLite.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7BB46A30E9B317D1AE581490 /* AIService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIService.swift; sourceTree = "<group>"; };
+		83A69281265CD9DA9860771A /* VoiceInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceInput.swift; sourceTree = "<group>"; };
 		8CB61BA72F535E84AAB8D278 /* RelayCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = RelayCore; path = ../RelayCore; sourceTree = SOURCE_ROOT; };
 		A83A5FA00FEFAE6C1BB24A48 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		BD56FF088E27BACD6B11A0F5 /* MoreViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoreViews.swift; sourceTree = "<group>"; };
@@ -161,6 +164,7 @@
 				E98E4706715896511EA163AF /* RelayApp.swift */,
 				7958C35229345A77ED9F711F /* Telemetry.swift */,
 				2B984D6CB45497B87E159108 /* Theme.swift */,
+				83A69281265CD9DA9860771A /* VoiceInput.swift */,
 			);
 			path = RelayApp;
 			sourceTree = "<group>";
@@ -330,6 +334,7 @@
 				F592040D724C4AE09A425ADE /* RelayApp.swift in Sources */,
 				B74238F90553958CC0029CBF /* Telemetry.swift in Sources */,
 				0BBC8F6C11AC2F5773F1D139 /* Theme.swift in Sources */,
+				E8B4FA71C3DDB39DB81CB9DF /* VoiceInput.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -351,6 +356,7 @@
 				0B0B971D3D03C395926DEF26 /* MoreViews.swift in Sources */,
 				56943952DC9069EE165ED1D5 /* Telemetry.swift in Sources */,
 				2DD8B1862CA8B488B43D257D /* Theme.swift in Sources */,
+				FF9FD5FA2606FC3537E42BFF /* VoiceInput.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -19,6 +19,7 @@ struct KnownNode: Codable, Identifiable, Equatable {
     var objectsSent = 0, objectsStored = 0, objectsRejected = 0
     var lastSessionEnd: Date?
     var lastCloseReason: UInt16?
+    var blocked: Bool? = nil          // "forgotten": never auto-connect; can be allowed again
     var roles: UInt32?                // from the workspace credential, if known
     var shortID: String { String((deviceIDHex ?? id).replacingOccurrences(of: "-", with: "").prefix(8)).uppercased() }
 }
@@ -65,4 +66,7 @@ final class MeshStore: ObservableObject {
         save()
     }
     func forget(_ id: String) { nodes.removeAll { $0.id == id }; save() }
+    /// Forget = stop auto-connecting to this device (it stays known so it can be allowed again).
+    func setBlocked(_ id: String, _ b: Bool) { if let i = index(id) { nodes[i].blocked = b ? true : nil; save() } }
+    func isBlocked(_ uuid: String) -> Bool { nodes.first { $0.id == uuid || $0.bleUUID == uuid }?.blocked == true }
 }
