@@ -26,8 +26,8 @@ static void t_cbor(void) {
     char hx[64]; int k = 0; for (const char *p = neg[i].hex; *p; p++) if (*p != ' ') hx[k++] = *p; hx[k] = 0;
     size_t n = hexd(hx, b, sizeof b); int rc = relay_cbor_validate(n ? b : NULL, n, 0); CHECK(C, rc == neg[i].exp, "cbor validate '%s' -> %d (got %d)", neg[i].name, neg[i].exp, rc);
   }
-  uint8_t deep[64]; int n = 0; for (int d = 0; d < 16; d++) deep[n++] = 0x81; deep[n++] = 0x00; CHECK(C, relay_cbor_validate(deep, n, 0) == 0, "nesting depth 16 accepted");
-  n = 0; for (int d = 0; d < 17; d++) deep[n++] = 0x81; deep[n++] = 0x00; CHECK(C, relay_cbor_validate(deep, n, 0) == 1201, "nesting depth 17 rejected without recursion");
+  uint8_t deep[64]; int n = 0; for (int d = 0; d < 24; d++) deep[n++] = 0x81; deep[n++] = 0x00; CHECK(C, relay_cbor_validate(deep, n, 0) == 0, "nesting depth 24 accepted (v1.0.1 s14.3)");
+  n = 0; for (int d = 0; d < 25; d++) deep[n++] = 0x81; deep[n++] = 0x00; CHECK(C, relay_cbor_validate(deep, n, 0) == 1201, "nesting depth 25 rejected without recursion");
   n = 0; for (int d = 0; d < 60; d++) deep[n++] = 0x81; deep[n++] = 0x00; CHECK(C, relay_cbor_validate(deep, n, 0) == 1201, "deep nesting (60) rejected");
   uint8_t big[300]; big[0] = 0x98; big[1] = 129; memset(big + 2, 0, 129); CHECK(C, relay_cbor_validate(big, 131, 0) == 1201, "array of 129 items exceeds 128 bound");
   { uint8_t bb[5] = { 0x5a, 0xff, 0xff, 0xff, 0xff }; CHECK(C, relay_cbor_validate(bb, 5, 0) == 1201, "huge declared bstr length rejected before any allocation"); }
@@ -215,7 +215,7 @@ static void t_fabric(void) {
     uint8_t o[200]; size_t n; relay_status d; CHECK(C, relay_status_encode(&s, o, sizeof o, &n) == 0 && relay_status_decode(o, n, &d) == 0 && d.session_id == s.session_id && d.credit == 500 && d.acks[0].nmissing == 2 && d.acks[0].miss[1][1] == 256, "status/credit CBOR round trip incl. missing ranges");
     uint8_t bad[200]; memcpy(bad, o, n); size_t pos = 0; for (size_t i = 0; i + 1 < n; i++) if (o[i] == 0x18 && o[i + 1] == 0xC0) pos = i; (void)pos; }
   /* out-of-order frames complete; credit accounting */
-  { uint8_t rec[300]; for (int i = 0; i < 277; i++) rec[i] = (uint8_t)i; relay_xfer_tx tx; uint8_t dev[32] = {1}, oid[32] = {2}; relay_xfer_tx_begin(&tx, 77, dev, oid, rec, 277, 64, 0); tx.credit = 277;
+  { uint8_t rec[300]; for (int i = 0; i < 277; i++) rec[i] = (uint8_t)i; relay_xfer_tx tx; uint8_t dev[32] = {1}, oid[32] = {2}; relay_xfer_tx_begin(&tx, 77, dev, oid, rec, 277, 64, 0); tx.credit_limit = 277;
     uint8_t fr[6][RELAY_FRAME_MAX]; size_t fl[6]; int nf = 0; while ((fl[nf] = relay_xfer_tx_next(&tx, fr[nf], RELAY_FRAME_MAX)) != 0) nf++;
     relay_xfer_rx rx; relay_xfer_rx_init(&rx, 4096, NULL, NULL); relay_xfer_rx_grant(&rx, 277); int order[5] = { 3, 1, 4, 0, 2 }; int rc = 0; relay_frame f;
     for (int i = 0; i < nf; i++) { relay_frame_decode(fr[order[i]], fl[order[i]], 4096, &f); rc = relay_xfer_rx_frame(&rx, &f); }
@@ -226,7 +226,7 @@ static void t_fabric(void) {
     CHECK(C, sk.contiguous == 0 && sk.nmissing == 1 && sk.miss[0][0] == 0 && sk.miss[0][1] == 192, "selective ACK with only a later fragment: contiguous 0, missing [0,192)");
     relay_frame_decode(fr[0], fl[0], 4096, &f); relay_xfer_rx_frame(&rx, &f); relay_xfer_rx_sack(&rx, &sk); CHECK(C, sk.contiguous == 64 && sk.nmissing == 1 && sk.miss[0][0] == 64 && sk.miss[0][1] == 192, "selective ACK: contiguous 64, missing [64,192)");
     relay_xfer_rx_init(&rx, 100, NULL, NULL); relay_xfer_rx_grant(&rx, 999); relay_frame_decode(fr[0], fl[0], 4096, &f); CHECK(C, relay_xfer_rx_frame(&rx, &f) == 1205, "total above negotiated max rejected before buffering (1205)");
-    uint8_t oid2[32] = {9}; relay_xfer_tx t2; relay_xfer_tx_begin(&t2, 77, dev, oid2, rec, 277, 64, 0); t2.credit = 1000; uint8_t o2[RELAY_FRAME_MAX]; size_t l2 = relay_xfer_tx_next(&t2, o2, sizeof o2); relay_frame g;
+    uint8_t oid2[32] = {9}; relay_xfer_tx t2; relay_xfer_tx_begin(&t2, 77, dev, oid2, rec, 277, 64, 0); t2.credit_limit = 1000; uint8_t o2[RELAY_FRAME_MAX]; size_t l2 = relay_xfer_tx_next(&t2, o2, sizeof o2); relay_frame g;
     relay_xfer_rx_init(&rx, 4096, NULL, NULL); relay_xfer_rx_grant(&rx, 999); relay_frame_decode(fr[0], fl[0], 4096, &f); relay_xfer_rx_frame(&rx, &f); relay_frame_decode(o2, l2, 4096, &g); CHECK(C, relay_xfer_rx_frame(&rx, &g) == 1304, "second concurrent transfer refused (one inbound transfer)"); }
 }
 

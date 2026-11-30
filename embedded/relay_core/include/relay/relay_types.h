@@ -15,7 +15,7 @@
 #define RELAY_INVENTORY_PAGE      32
 #define RELAY_REQUEST_IDS         16
 #define RELAY_MIN_FRAG_PAYLOAD    64
-#define RELAY_CBOR_MAX_DEPTH      16
+#define RELAY_CBOR_MAX_DEPTH      24   /* v1.0.1 s14.3; PROSP expression depth (16) is enforced separately */
 #define RELAY_CBOR_MAX_ITEMS      128
 /* Our advertised fragment payload (>=64, <=65535). Bounded so frame buffers are static. */
 #define RELAY_OUR_FRAG_PAYLOAD    128

@@ -57,6 +57,7 @@ public final class Session {
     private var receiveCredit = ReceiveCredit()
     private var transferStartedAt: UInt64?
     private var lastRequestRecord: Data?
+    private var lastStatusAt: UInt64 = 0
 
     public init(config: SessionConfig, transport: Transport, repository: SessionRepository) {
         self.config = config; self.transport = transport; repoStrong = repository
@@ -430,7 +431,7 @@ public final class Session {
 
     /// Returns false if credit is insufficient (nothing is sent: MUST NOT send payload without credit).
     private func sendFrame(_ t: OutboundTransfer, offset: UInt32, length: UInt32, retransmit: Bool) -> Bool {
-        guard sendCredit.available >= Int(length) else { return false }
+        if !retransmit { guard sendCredit.available >= Int(length) else { return false } } // RETRANSMIT consumes no credit
         let payload = t.record.subdata(in: Int(offset)..<Int(offset + length))
         var flags: UInt8 = 0
         if offset == 0 { flags |= FabricFrame.flagFirst }
@@ -439,10 +440,10 @@ public final class Session {
         let frame = FabricFrame(flags: flags, sessionID: sessionID, transferID: t.transferID, objectID: t.objectID, total: t.total, offset: offset, payload: payload)
         let enc = frame.encode()
         do {
-            try sendCredit.consume(Int(length))
+            if !retransmit { try sendCredit.consume(Int(length)) }
             try transport.send(.data, enc)
         } catch { fail(error, fatal: false); return false }
-        t.debited.insert(offset..<(offset + length)); t.frameCount += 1
+        t.frameCount += 1
         stats.framesSent += 1; stats.dataBytesSent += enc.count
         if retransmit { stats.retransmittedFrames += 1; stats.retransmittedBytes += Int(length); t.retransmittedBytes += Int(length) }
         return true
@@ -486,7 +487,7 @@ public final class Session {
         do { frame = try FabricFrame.decode(data, maxRecord: lim.maxObjectRecord) }
         catch let e as RelayError {
             stats.badFrames += 1; emit(.frameDropped(e))
-            if inbound != nil { try? sendStatus(grant: 0) } // ask again via gap ranges
+            if inbound != nil { try? sendStatus() } // ask again via gap ranges
             return
         } catch { return }
         stats.framesReceived += 1
@@ -549,8 +550,8 @@ public final class Session {
         } catch let e as RelayError {
             stats.objectsRejected += 1; rejectedIDs.insert(id)
             emit(.objectRejected(objectID: id, code: e.code))
-            try? sendAck(id, .rejected, relay: true)
-            if e.code == .insufficientStorage { try? sendControl(.error, ErrorPayload(code: .insufficientStorage, offendingID: id, retryable: true).cbor) }
+            try? sendAck(id, .rejected, relay: true)   // 14.7: ACK(REJECTED) then ERROR(code, offending id)
+            try? sendControl(.error, ErrorPayload(code: e.code, offendingID: id, retryable: e.code == .insufficientStorage).cbor)
         } catch { }
         repo.discardPartial(objectID: id)
         inbound = nil
@@ -565,7 +566,7 @@ public final class Session {
         emit(.frameDropped(e)); repo?.discardPartial(objectID: t.objectID)
         try? sendControl(.error, ErrorPayload(code: e.code, offendingID: t.objectID, retryable: true).cbor)
         // The transfer restarts from zero on the next grant.
-        inbound = nil; receiveCredit = ReceiveCredit()
+        inbound = nil // credit stays cumulative; the restart consumes fresh credit
         wantedIDs.remove(t.objectID)
         try? requestWanted()
     }
@@ -592,21 +593,22 @@ public final class Session {
     private func topUpCredit(extraAcks: Bool = false) throws {
         guard limits != nil else { return }
         let desired = min(max(config.receiveWindow, limits?.maxFragmentPayload ?? 64), remainingNeeded())
-        let grant = desired - receiveCredit.outstanding
-        if grant > 0 { receiveCredit.grant(grant) }
-        if grant > 0 || extraAcks { try sendStatus(grant: max(grant, 0), grantAlreadyApplied: true) }
+        // cumulative: credit_bytes = distinct payload bytes accepted so far this session + window
+        let target = receiveCredit.consumed + desired
+        if target > receiveCredit.granted { receiveCredit.raise(to: target); try sendStatus() }
+        else if extraAcks { try sendStatus() }
     }
 
-    private func sendStatus(grant: Int, grantAlreadyApplied: Bool = false, includeTail: Bool = false) throws {
-        if !grantAlreadyApplied, grant > 0 { receiveCredit.grant(grant) }
+    private func sendStatus(includeTail: Bool = false) throws {
         var acks: [TransferAckEntry] = []
         if let t = inbound {
             acks.append(TransferAckEntry(transferID: t.transferID, contiguousOffset: t.durableContiguous,
                                          missing: includeTail ? t.missingRanges() : t.gapsBelowHighestReceived()))
         }
-        let s = CreditStatus(sessionID: sessionID, creditBytes: UInt64(grant), maxConcurrent: 1, acks: acks)
+        let s = CreditStatus(sessionID: sessionID, creditBytes: UInt64(receiveCredit.granted), maxConcurrent: 1, acks: acks)
         let enc = s.encode()
         try transport.send(.status, enc)
+        lastStatusAt = now
         stats.statusBytesSent += enc.count
     }
 
@@ -614,14 +616,12 @@ public final class Session {
         do {
             let s = try CreditStatus.decode(data)
             guard s.sessionID == sessionID else { throw RelayError(.invalidObject, "status session id") }
-            sendCredit.grant(s.creditBytes)
+            sendCredit.raise(to: s.creditBytes) // cumulative; lower or repeated values are ignored
             for a in s.acks {
                 guard let t = outbound.first(where: { $0.transferID == a.transferID }) else { continue }
                 t.lastReceiverContiguous = a.contiguousOffset
                 for r in a.missing where r.upperBound <= t.total {
-                    // Only bytes already sent can be missing; refund their credit, then resend.
-                    let sent = t.debited.overlapCount(with: r)
-                    if sent > 0 { sendCredit.refund(Int(sent)); t.debited.remove(r) }
+                    // Only already-sent bytes can be missing; RETRANSMIT consumes no credit.
                     if r.lowerBound < t.nextOffset, !t.retransmitQueue.contains(where: { $0.overlaps(r) }) {
                         t.retransmitQueue.append(r.lowerBound..<min(r.upperBound, t.nextOffset))
                     }
@@ -642,8 +642,10 @@ public final class Session {
         }
         if let t = inbound, n &- t.lastActivityMs >= config.idleTimeoutMs {
             t.lastActivityMs = n
-            try? sendStatus(grant: 0, includeTail: true) // idle: everything not yet received (including the tail) is requested again
+            try? sendStatus(includeTail: true) // idle: everything not yet received (including the tail) is requested again
         }
+        // 14.2: re-send an unchanged Status after 1 s while a requested transfer has not started.
+        if state == .transferring, inbound == nil, requestedOnce, n &- lastStatusAt >= 1000, wanted.contains(where: { wantedIDs.contains($0.id) && !completedIDs.contains($0.id) }) { try? sendStatus() }
         if state == .transferring, inbound == nil, requestedOnce, !wantedIDs.isEmpty, let rec = lastRequestRecord, n &- lastControlSentAt >= config.idleTimeoutMs,
            wanted.contains(where: { wantedIDs.contains($0.id) }) {
             // Control timeout: repeat the byte-identical signed request (receiver treats duplicates idempotently).

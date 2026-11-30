@@ -105,6 +105,16 @@ typedef struct {
 } relay_reduction;
 int relay_verify_reduction(const relay_contract *k, const relay_evalctx *x, const relay_evset *e, const relay_reduction *r);
 
+/* ---- capsules (spec/05 s12.9; PROOF_CAPSULE incl. key 14 invalidation_ids) ---- */
+typedef struct {
+  const uint8_t (*sat)[16]; size_t nsat; const uint8_t (*rem)[16]; size_t nrem; const uint8_t (*req)[32]; size_t nreq;
+  const uint8_t (*conf)[32]; size_t nconf; const uint8_t (*cov)[32]; size_t ncov; const uint8_t (*ev)[32]; size_t nev;
+  const uint8_t (*par)[32]; size_t npar; const uint8_t (*inv)[32]; size_t ninv; uint8_t hops;
+} relay_capsule_spec;
+size_t relay_residual_node_ids(const uint8_t *residual, size_t rn, uint8_t (*ids)[16], size_t cap);   /* ids of non-CONST nodes, ascending */
+size_t relay_satisfied_ids(const relay_contract *k, const relay_result *r, uint8_t (*ids)[16], size_t cap);  /* obligation nodes TRUE, ascending */
+int relay_capsule_encode(const relay_contract *k, const relay_evalctx *x, const uint8_t *residual, size_t rn, const relay_capsule_spec *sp, uint8_t *out, size_t cap, size_t *n);
+
 /* ---- witness requests (spec 05 s10) ---- */
 typedef struct { uint8_t node_id[16]; uint32_t pred; uint8_t entity[32]; uint8_t klass; uint8_t reason; } relay_witness;
 size_t relay_witness_generate(const relay_contract *k, const relay_result *r, relay_witness *out, size_t cap);

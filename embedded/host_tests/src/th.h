@@ -26,7 +26,11 @@ typedef struct { uint8_t priv[32], x[32], y[32], id[32]; } tkey;
 void tkey_gen(tkey *k);
 typedef struct { tkey auth; uint8_t ws[32]; uint8_t auth_cose[80]; size_t auth_cose_n; } tworld;
 void tworld_init(tworld *w);
-int tcred(const tworld *w, const uint8_t subject[32], uint32_t roles, uint64_t pe, uint64_t from, int has_until, uint64_t until, uint8_t *out, size_t cap, size_t *n);
+/* authority-signed ENROLL credential (bare COSE_Sign1) for the subject key (replacement_key = subject COSE_Key, subject_id = its hash) */
+int tcred(const tworld *w, const uint8_t sx[32], const uint8_t sy[32], uint32_t roles, uint64_t pe, uint64_t from, int has_until, uint64_t until, uint8_t *out, size_t cap, size_t *n);
+/* generic authority update: type 0 ENROLL,1 CHANGE_ROLES,2 REVOKE,3 ROTATE_KEY,4 POLICY_EPOCH; key may be NULL (null replacement_key) */
+int tupd(const tworld *w, int type, const uint8_t subject_id[32], const uint8_t *kx, const uint8_t *ky, uint32_t roles, uint64_t pe, uint8_t *out, size_t cap, size_t *n);
+extern uint8_t g_authctx[32];   /* authorization_context written by tb_atom (default 0xAC...; fixtures treat it as a known object) */
 typedef struct { relay_host_logdev dev; relay_node node; char path[160]; } tnode;
 int tnode_open(tnode *t, tworld *w, const char *name, bool provision, uint32_t roles, uint32_t capacity);
 void tnode_reopen(tnode *t, tworld *w);     /* power cycle: reopen log, rerun relay_node_init */

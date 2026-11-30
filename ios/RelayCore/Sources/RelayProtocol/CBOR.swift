@@ -96,9 +96,9 @@ public struct CBORLimits: Sendable {
     public var maxDepth: Int
     public var maxItems: Int
     public var maxBytes: Int
-    /// Defaults: object records are <= 4096 bytes. Depth 20 allows a depth-16 expression inside envelope+payload (see ISSUES IOS-002).
-    public static let object = CBORLimits(maxDepth: 20, maxItems: 128, maxBytes: 8192)
-    public static let container = CBORLimits(maxDepth: 20, maxItems: 1024, maxBytes: 4 * 1024 * 1024)
+    /// Object records are <= 4096 bytes. Nesting limit 24 (PROTOCOL_CONSTANTS 14.3); expression depth 16 is enforced separately.
+    public static let object = CBORLimits(maxDepth: 24, maxItems: 128, maxBytes: 8192)
+    public static let container = CBORLimits(maxDepth: 24, maxItems: 1024, maxBytes: 4 * 1024 * 1024)
     public init(maxDepth: Int, maxItems: Int, maxBytes: Int) {
         self.maxDepth = maxDepth; self.maxItems = maxItems; self.maxBytes = maxBytes
     }

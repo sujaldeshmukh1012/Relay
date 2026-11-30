@@ -45,16 +45,16 @@ public enum PayloadSchema {
         case .sessionClose: return [0: .uint(65535), 1: .uint(.max)]
         case .missionContract:
             return [0: .uint(0xffff_ffff), 1: .tstr(1, 256), 2: .scope, 3: .expression,
-                    4: .array(.tuple([.uint(0xffff_ffff), .uint(0xffff_ffff)]), 0, 32),
-                    5: .array(.tuple([.uint(0xffff_ffff), .uint(.max), .uint(255), .uint(255)]), 0, 32),
-                    6: .array(.tuple([.uint(0xffff_ffff), bstr32, .bool]), 0, 32), 7: bstr32, 8: .emptyArray,
-                    9: .tuple([.uint(65535), .uint(255), .uint(65535)]), 10: .array(.bstr(16, 16), 0, 32)]
+                    4: .sortedArray(.tuple([.uint(0xffff_ffff), .uint(0xffff_ffff)]), 0, 32),
+                    5: .sortedArray(.tuple([.uint(0xffff_ffff), .uint(.max), .uint(255), .uint(255)]), 0, 32),
+                    6: .sortedArray(.tuple([.uint(0xffff_ffff), bstr32, .bool]), 0, 32), 7: bstr32, 8: .emptyArray,
+                    9: .tuple([.uint(65535), .uint(255), .uint(65535)]), 10: .sortedArray(.bstr(16, 16), 0, 32)]
         case .proofCapsule:
             return [0: bstr32, 1: .uint(0xffff_ffff), 2: .scope, 3: .evalContext, 4: .expression,
-                    5: .array(.bstr(16, 16), 0, 128), 6: .array(.bstr(16, 16), 0, 128), 7: .refList, 8: .refList, 9: .refList,
-                    10: .refList, 11: .refList, 12: .nullable(.epoch), 13: .uint(255)]
+                    5: .sortedArray(.bstr(16, 16), 0, 128), 6: .sortedArray(.bstr(16, 16), 0, 128), 7: .refList, 8: .refList, 9: .refList,
+                    10: .refList, 11: .refList, 12: .nullable(.epoch), 13: .uint(255), 14: .refList]
         case .witnessRequest:
-            return [0: bstr32, 1: .array(.bstr(16, 16), 1, 32), 2: .array(.uint(0xffff_ffff), 1, 32), 3: .array(bstr32, 0, 32),
+            return [0: bstr32, 1: .sortedArray(.bstr(16, 16), 1, 32), 2: .sortedArray(.uint(0xffff_ffff), 1, 32), 3: .sortedArray(bstr32, 0, 32),
                     4: .nullable(.tuple([.uint(0xffff_ffff), .uint(.max), .uint(255), .uint(255)])),
                     5: .nullable(.tuple([.uint(0xffff_ffff), bstr32, .bool])), 6: .uint(0xffff_ffff), 7: .epoch]
         case .evidenceAtom:
@@ -62,9 +62,9 @@ public enum PayloadSchema {
                     7: .null, 8: .uint(2), 9: bstr32, 10: .refList, 11: bstr32]
         case .coverageAttestation:
             return [0: bstr32, 1: .scope, 2: .uint(.max), 3: .uint(.max), 4: .epoch, 5: .epoch, 6: bstr32,
-                    7: .array(.tuple([.uint(.max), .uint(.max)]), 0, 32)]
+                    7: .sortedArray(.tuple([.uint(.max), .uint(.max)]), 0, 32)]
         case .proofReduction:
-            return [0: bstr32, 1: bstr32, 2: .evalContext, 3: bstr32, 4: .expression, 5: .array(.bstr(16, 16), 1, 128),
+            return [0: bstr32, 1: bstr32, 2: .evalContext, 3: bstr32, 4: .expression, 5: .sortedArray(.bstr(16, 16), 1, 128),
                     6: .refList, 7: .refList, 8: .refList]
         case .proofMerge:
             return [0: bstr32, 1: .evalContext, 2: .sortedArray(bstr32, 2, 16), 3: .refList, 4: .refList, 5: .refList, 6: bstr32]
@@ -115,9 +115,8 @@ public enum PayloadSchema {
             return a.allSatisfy { check($0, e) }
         case .sortedArray(let e, let lo, let hi):
             guard let a = v.arrayValue, a.count >= lo, a.count <= hi, a.allSatisfy({ check($0, e) }) else { return false }
-            func key(_ x: CBOR) -> Data? { x.bytesValue ?? x.arrayValue?.first?.bytesValue ?? x.uintValue.map { Data(withUnsafeBytes(of: $0.bigEndian) { Data($0) }) } }
-            let keys = a.compactMap(key)
-            guard keys.count == a.count else { return false }
+            // set-like: strictly ascending by canonical encoding (so unique), PROTOCOL_CONSTANTS 14.3
+            let keys = a.map { CBOREncoder.encode($0) }
             for i in 1..<max(keys.count, 1) where !keys[i - 1].lexicographicallyPrecedes(keys[i]) { return false }
             return true
         case .tuple(let ks):

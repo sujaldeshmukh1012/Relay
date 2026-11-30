@@ -8,7 +8,7 @@ public struct ProofCapsule: Sendable {
     public var context: EvaluationContext
     public var residual: Expr
     public var remainingNodeIDs: [Data], satisfiedNodeIDs: [Data]
-    public var requiredDependencies: [Data], conflictIDs: [Data], coverageIDs: [Data], evidenceIDs: [Data], parentCapsuleIDs: [Data]
+    public var requiredDependencies: [Data], conflictIDs: [Data], coverageIDs: [Data], evidenceIDs: [Data], parentCapsuleIDs: [Data], invalidationIDs: [Data]
     public var validUntil: Epoch?
     public var maxForwardHops: UInt8
 
@@ -18,16 +18,25 @@ public struct ProofCapsule: Sendable {
         return .array(u.map { .bytes($0) })
     }
 
-    /// Build a PROOF_CAPSULE payload from a pure evaluation. Arrays of IDs are sorted and unique.
-    public static func payload(contract: Contract, evaluation e: Evaluation, context: EvaluationContext, parents: [Data] = [], maxForwardHops: UInt8 = 8) throws -> CBOR {
-        let remaining = Array(Set(e.residual.flatten().compactMap { $0.expr.op == .const ? nil : $0.expr.nodeID })).sorted { $0.lexicographicallyPrecedes($1) }
-        let satisfied = Array(Set(e.nodeValues.filter { $0.value == .true }.map { $0.nodeID })).sorted { $0.lexicographicallyPrecedes($1) }
-        return .intMap([
-            (0, .bytes(contract.contractID)), (1, .uint(UInt64(contract.version))), (2, context.scope.cbor), (3, context.cbor), (4, e.residual.cbor),
-            (5, .array(remaining.map { .bytes($0) })), (6, .array(satisfied.map { .bytes($0) })),
-            (7, try refList(e.requiredDependencies)), (8, try refList(e.conflictingEvidence)), (9, try refList(e.consultedCoverage)),
-            (10, try refList(e.consultedEvidence)), (11, try refList(parents)), (12, .null), (13, .uint(UInt64(maxForwardHops))),
+    static func sortedIDs(_ ids: [Data]) -> [Data] { Array(Set(ids)).sorted { $0.lexicographicallyPrecedes($1) } }
+    static func remainingIDs(_ residual: Expr) -> [Data] { sortedIDs(residual.flatten().compactMap { $0.expr.op == .const ? nil : $0.expr.nodeID }) }
+
+    /// PROOF_CAPSULE payload (spec/05 12.9). `parents` is empty for capsules from Eval/merge.
+    public static func payload(contractID: Data, contractVersion: UInt32 = 1, context: EvaluationContext, residual: Expr, satisfied: [Data], requiredDependencies: [Data],
+                               conflicts: [Data], coverage: [Data], evidence: [Data], invalidations: [Data], parents: [Data] = [], maxForwardHops: UInt8 = 8) throws -> CBOR {
+        .intMap([
+            (0, .bytes(contractID)), (1, .uint(UInt64(contractVersion))), (2, context.scope.cbor), (3, context.cbor), (4, residual.cbor),
+            (5, .array(remainingIDs(residual).map { .bytes($0) })), (6, .array(sortedIDs(satisfied).map { .bytes($0) })),
+            (7, try refList(requiredDependencies)), (8, try refList(conflicts)), (9, try refList(coverage)),
+            (10, try refList(evidence)), (11, try refList(parents)), (12, .null), (13, .uint(UInt64(maxForwardHops))), (14, try refList(invalidations)),
         ])
+    }
+
+    /// Capsule describing a pure Eval over a contract (initial capsule and merge results).
+    public static func payload(contract: Contract, evaluation e: Evaluation, context: EvaluationContext, parents: [Data] = [], maxForwardHops: UInt8 = 8) throws -> CBOR {
+        try payload(contractID: contract.contractID, contractVersion: contract.version, context: context, residual: e.residual, satisfied: e.satisfiedNodeIDs,
+                    requiredDependencies: e.requiredDependencies, conflicts: e.conflictingEvidence, coverage: e.consultedCoverage, evidence: e.consultedEvidence,
+                    invalidations: e.activeInvalidations, parents: parents, maxForwardHops: maxForwardHops)
     }
 
     public init(object o: SignedObject) throws {
@@ -38,7 +47,7 @@ public struct ProofCapsule: Sendable {
         context = try EvaluationContext(cbor: try p.req(3))
         residual = try Expr.parse(try p.req(4), verifyNodeIDs: false).0
         remainingNodeIDs = try ids(5); satisfiedNodeIDs = try ids(6); requiredDependencies = try ids(7); conflictIDs = try ids(8)
-        coverageIDs = try ids(9); evidenceIDs = try ids(10); parentCapsuleIDs = try ids(11)
+        coverageIDs = try ids(9); evidenceIDs = try ids(10); parentCapsuleIDs = try ids(11); invalidationIDs = try ids(14)
         validUntil = p[12]?.isNull == false ? try Epoch(cbor: p[12]!) : nil; maxForwardHops = UInt8(try p.reqUInt(13))
     }
 }
@@ -68,7 +77,8 @@ public enum Reduction {
     public static func reducibleNodes(of residual: Expr, using eval: Evaluation) -> [Data: V] {
         var out: [Data: V] = [:]
         func walk(_ e: Expr) {
-            if e.op != .const, let v = eval.value(ofNode: e.nodeID), v == .true || v == .false { out[e.nodeID] = v; return }
+            // canonical reductions name obligation nodes only (a verifier also accepts interior nodes, spec/05 12.8)
+            if e.op?.isEvidenceLeaf == true, let v = eval.value(ofNode: e.nodeID), v == .true || v == .false { out[e.nodeID] = v; return }
             for c in e.children { walk(c) }
         }
         walk(residual)
@@ -82,6 +92,17 @@ public enum Reduction {
                  (6, try ProofCapsule.refList(evidence)), (7, try ProofCapsule.refList(coverage)), (8, try ProofCapsule.refList(invalidations))])
     }
 
+    /// PROOF_CAPSULE produced by a reduction (spec/05 12.9): parent_capsule_ids=[parent], unions of the parent's and the reduction's lists,
+    /// satisfied = parent's + nodes reduced to TRUE, required_dependencies = contract ID + authorization_context of every cited atom.
+    public static func capsulePayload(parent: ProofCapsule, contract: Contract, result: Expr, reduced: [Data: V], evidence: [SignedObject], coverage: [Data], invalidations: [Data]) throws -> CBOR {
+        let evIDs = Set(evidence.map { $0.objectID }).union(parent.evidenceIDs)
+        let auth = evidence.compactMap { try? EvidenceAtom(object: $0).authorizationContext }
+        let sat = Set(parent.satisfiedNodeIDs).union(reduced.filter { $0.value == .true }.keys)
+        return try ProofCapsule.payload(contractID: contract.contractID, contractVersion: contract.version, context: parent.context, residual: result, satisfied: Array(sat),
+                                        requiredDependencies: [contract.contractID] + auth, conflicts: [], coverage: Array(Set(coverage).union(parent.coverageIDs)),
+                                        evidence: Array(evIDs), invalidations: Array(Set(invalidations).union(parent.invalidationIDs)), parents: [parent.objectID])
+    }
+
     /// Independent verification: a signature alone never validates a reduction (spec/05 section 6).
     /// Errors: 1502 contract mismatch, 1504 context mismatch, 1202 missing reference, 1501 hash/recompute/bytes mismatch.
     @discardableResult
@@ -93,7 +114,7 @@ public enum Reduction {
         guard try p.reqBytes(3) == parent.residual.residualHash else { throw RelayError(.invalidReduction, "prior_residual_hash mismatch") }
         func ids(_ k: Int) throws -> [Data] { try p.req(k).arrayValue!.map { $0.bytesValue! } }
         let reduced = try ids(5)
-        let evIDs = Array(Set(try ids(6) + parent.evidenceIDs)), covIDs = Array(Set(try ids(7) + parent.coverageIDs)), invIDs = try ids(8)
+        let evIDs = Array(Set(try ids(6) + parent.evidenceIDs)), covIDs = Array(Set(try ids(7) + parent.coverageIDs)), invIDs = Array(Set(try ids(8) + parent.invalidationIDs))
         func fetch(_ id: Data, _ t: MessageType) throws -> SignedObject {
             guard let o = objects[id] else { throw RelayError(.missingDependency, "reduction references \(id.hex.prefix(8)) which is not available") }
             guard o.type == t else { throw RelayError(.invalidReduction, "reference \(id.hex.prefix(8)) has wrong type") }
@@ -132,16 +153,18 @@ public enum Merge {
         let ctx = capsules[0].context
         guard capsules.allSatisfy({ $0.context.encoded == ctx.encoded }) else { throw RelayError(.incompatibleEvaluationContext, "different evaluation contexts") }
         let ev = Set(capsules.flatMap { $0.evidenceIDs }), cov = Set(capsules.flatMap { $0.coverageIDs })
+        let capsuleInv = try Set(capsules.flatMap { $0.invalidationIDs }).sorted { $0.lexicographicallyPrecedes($1) }.compactMap { id -> SignedObject? in objects[id] }
         func fetch(_ id: Data) throws -> SignedObject {
             guard let o = objects[id] else { throw RelayError(.missingDependency, "merge input \(id.hex.prefix(8)) unavailable") }; return o
         }
         let atoms = try ev.sorted { $0.lexicographicallyPrecedes($1) }.map(fetch)
         let covs = try cov.sorted { $0.lexicographicallyPrecedes($1) }.map(fetch)
-        let eval = Evaluator.evaluate(EvaluationInput(contract: contract, atoms: atoms, coverages: covs, invalidations: invalidations,
+        let eval = Evaluator.evaluate(EvaluationInput(contract: contract, atoms: atoms, coverages: covs, invalidations: invalidations + capsuleInv,
                                                       knownObjectIDs: Set(objects.keys), trust: trust, context: ctx))
         guard eval.problem == nil else { throw RelayError(.invalidObject, eval.problem!) }
         let parents = capsules.map { $0.objectID }.sorted { $0.lexicographicallyPrecedes($1) }
-        let payload = try ProofCapsule.payload(contract: contract, evaluation: eval, context: ctx, parents: parents)
+        // spec/05 12.9: the merge capsule is the canonical Eval residual over the unions and has no parent capsule IDs
+        let payload = try ProofCapsule.payload(contract: contract, evaluation: eval, context: ctx, parents: [])
         return MergeResult(evaluation: eval, capsulePayload: payload, unionEvidence: ev.sorted { $0.lexicographicallyPrecedes($1) },
                            unionCoverage: cov.sorted { $0.lexicographicallyPrecedes($1) }, unionInvalidations: eval.activeInvalidations, inputCapsuleIDs: parents)
     }
@@ -243,5 +266,14 @@ public enum Witness {
                  (4, c.freshnessRule.map { .array([.uint(UInt64($0.predicate)), .uint($0.maxAge), .uint(UInt64($0.epochKind)), .uint(UInt64($0.minConfidence))]) } ?? .null),
                  (5, c.coverageRule.map { .array([.uint(UInt64($0.predicate)), .bytes($0.source), .bool($0.closedWorld)]) } ?? .null),
                  (6, .uint(UInt64(maxBytes))), (7, expires.cbor)])
+    }
+}
+
+public enum ResultPayload {
+    /// VERIFICATION_RESULT payload (PROTOCOL_CONSTANTS section 7, spec/05 12.4 for freshness_boundary).
+    public static func make(contractID: Data, context: EvaluationContext, evaluation e: Evaluation, residualCapsuleID: Data?) throws -> CBOR {
+        .intMap([(0, .bytes(contractID)), (1, context.scope.cbor), (2, context.cbor), (3, .uint(UInt64(e.state.rawValue))), (4, .uint(UInt64(e.rootValue.rawValue))),
+                 (5, try ProofCapsule.refList(e.consultedEvidence)), (6, try ProofCapsule.refList(e.consultedCoverage)), (7, try ProofCapsule.refList(e.conflictingEvidence)),
+                 (8, residualCapsuleID.map { .bytes($0) } ?? .null), (9, Epoch(rawKind: context.epoch.kind, value: e.freshnessBoundary, uncertainty: 0).cbor)])
     }
 }

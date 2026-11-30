@@ -71,7 +71,7 @@ static void t_full_session(size_t att) {
   links_up(&g_s.a.node, &g_s.b.node, att); relay_link_start(&g_la); pump(&g_net);
   CHECK(C, g_net.nerr[0] == 0 && g_net.nerr[1] == 0, "ATT=%zu: no protocol errors on either side (A:%d B:%d)", att, g_net.last_err[0], g_net.last_err[1]);
   CHECK(C, g_la.sess.state == RELAY_SS_TRANSFERRING && g_lb.sess.state == RELAY_SS_TRANSFERRING, "ATT=%zu: both sessions reach TRANSFERRING (A=%d B=%d)", att, g_la.sess.state, g_lb.sess.state);
-  CHECK(C, count_objs(&g_s.a.node) == 5 && count_objs(&g_s.b.node) == 5 && has_all(&g_s.a.node, &g_s.b.node) && has_all(&g_s.b.node, &g_s.a.node) && same_bytes(&g_s.a.node, &g_s.b.node), "ATT=%zu: stores converge to the union (5 objects each), bytes identical", att);
+  CHECK(C, count_objs(&g_s.a.node) == 7 && count_objs(&g_s.b.node) == 7 && has_all(&g_s.a.node, &g_s.b.node) && has_all(&g_s.b.node, &g_s.a.node) && same_bytes(&g_s.a.node, &g_s.b.node), "ATT=%zu: stores converge to the union (5 messages + 2 ENROLL credentials held by both), bytes identical", att);
   CHECK(C, g_la.sess.stored_count == 2 && g_lb.sess.stored_count == 3 && g_la.sess.rejected_count == 0, "ATT=%zu: A stored 2 / B stored 3 inbound objects, none rejected", att);
   const relay_obj_info *e = relay_store_find(&g_s.a.node.store, o[0]); const relay_obj_info *e2 = relay_store_find(&g_s.b.node.store, o[3]);
   CHECK(C, e && e->state == RELAY_OS_RELAY_ACKED && e2 && e2->state == RELAY_OS_RELAY_ACKED, "ATT=%zu: sender state DURABLY_ACKED_RELAY after signed DURABLY_STORED ACK (relay, not destination)", att);
@@ -116,7 +116,7 @@ static void t_negative_sessions(void) {
   { tworld w2; tworld_init(&w2); tworld_init(&g_s.w); tnode_open(&g_s.a, &g_s.w, "na", true, 3, 1 << 20); tnode_open(&g_s.b, &w2, "nb", true, 3, 1 << 20); uint8_t o[32]; tnode_message(&g_s.a, "secret", o); tnode_message(&g_s.b, "other", o);
     links_up(&g_s.a.node, &g_s.b.node, 100); relay_link_start(&g_la); pump(&g_net);
     CHECK(C, g_lb.sess.state == RELAY_SS_CLOSED && (g_net.last_err[1] == 1103 || g_net.last_err[1] == 1104), "different workspace: responder refuses (err %d) and closes", g_net.last_err[1]);
-    CHECK(C, count_objs(&g_s.a.node) == 1 && count_objs(&g_s.b.node) == 1 && g_la.sess.state == RELAY_SS_CLOSED, "different workspace: no inventory or object exchanged; initiator closed by peer ERROR");
+    CHECK(C, count_objs(&g_s.a.node) == 2 && count_objs(&g_s.b.node) == 2 && g_la.sess.state == RELAY_SS_CLOSED, "different workspace: no inventory or object exchanged; initiator closed by peer ERROR");
     tnode_close(&g_s.a); tnode_close(&g_s.b); }
   /* (b) forged signature on HELLO */
   { sim_nodes(3, 3); links_up(&g_s.a.node, &g_s.b.node, 100); relay_link_start(&g_la); /* flip a byte in the last segment of A's HELLO before delivery */
@@ -136,16 +136,17 @@ static void t_negative_sessions(void) {
     CHECK(C, g_lb.sess.state == RELAY_SS_CLOSED && g_net.last_err[1] == 1105, "control sequence gap (dropped AUTH_CHALLENGE then SESSION_CLOSE seq 2) -> 1105 (got %d)", g_net.last_err[1]); sim_free(); }
   /* (e) expired credential at the verifier's workspace epoch */
   { tworld_init(&g_s.w); tnode_open(&g_s.a, &g_s.w, "ea", false, 3, 1 << 20); tnode_open(&g_s.b, &g_s.w, "eb", true, 3, 1 << 20); uint8_t cred[600]; size_t cn;
-    tcred(&g_s.w, g_s.a.node.id.id, 3, 1, 0, 1, 3, cred, sizeof cred, &cn);   /* valid through workspace epoch 3 */
-    int rc = relay_node_provision(&g_s.a.node, g_s.w.ws, g_s.w.auth_cose, g_s.w.auth_cose_n, cred, cn, 1, 2); CHECK(C, rc == 0, "credential valid at provisioner's epoch 2 (rc=%d)", rc);   /* B's epoch is 5 */
+    tcred(&g_s.w, g_s.a.node.id.x, g_s.a.node.id.y, 3, 1, 0, 1, 3, cred, sizeof cred, &cn);   /* valid through workspace epoch 3 */
+    int rc = relay_node_provision(&g_s.a.node, g_s.w.ws, g_s.w.auth_cose, g_s.w.auth_cose_n, cred, cn, 1, 0); CHECK(C, rc == 0, "credential valid at provisioner's WORKSPACE_EPOCH 1 (rc=%d)", rc);
+    { uint8_t up[600]; size_t un; tupd(&g_s.w, 4, g_s.w.auth.id, NULL, NULL, 0, 5, up, sizeof up, &un); CHECK(C, relay_node_store_cose(&g_s.b.node, up, un) == 0 && g_s.b.node.trust.workspace_epoch == 5, "verifier holds a POLICY_EPOCH update: current WORKSPACE_EPOCH = highest held policy_epoch = 5"); }
     links_up(&g_s.a.node, &g_s.b.node, 100); relay_link_start(&g_la); pump(&g_net);
     CHECK(C, g_lb.sess.state == RELAY_SS_CLOSED && g_net.errs[1][0] == 1104, "credential expired at verifier's workspace epoch -> 1104, closed (got %d)", g_net.errs[1][0]);
     CHECK(C, relay_node_roles(&g_s.b.node, g_s.a.node.id.id) == 0, "expired-credential peer is not added to the keyring"); tnode_close(&g_s.a); tnode_close(&g_s.b);
     /* credential lacking VERIFY role cannot even be provisioned */
-    tworld_init(&g_s.w); tnode_open(&g_s.a, &g_s.w, "ra", false, 3, 1 << 20); tcred(&g_s.w, g_s.a.node.id.id, RELAY_ROLE_TRANSPORT, 1, 0, 0, 0, cred, sizeof cred, &cn);
+    tworld_init(&g_s.w); tnode_open(&g_s.a, &g_s.w, "ra", false, 3, 1 << 20); tcred(&g_s.w, g_s.a.node.id.x, g_s.a.node.id.y, RELAY_ROLE_TRANSPORT, 1, 0, 0, 0, cred, sizeof cred, &cn);
     CHECK(C, relay_node_provision(&g_s.a.node, g_s.w.ws, g_s.w.auth_cose, g_s.w.auth_cose_n, cred, cn, 1, 5) == 1104, "credential without required MIP-1 roles rejected (1104)");
-    tcred(&g_s.w, g_s.b.node.id.id, 3, 1, 0, 0, 0, cred, sizeof cred, &cn); CHECK(C, relay_node_provision(&g_s.a.node, g_s.w.ws, g_s.w.auth_cose, g_s.w.auth_cose_n, cred, cn, 1, 5) == 1104, "credential bound to another device id rejected (1104)");
-    tcred(&g_s.w, g_s.a.node.id.id, 3, 1, 0, 0, 0, cred, sizeof cred, &cn); cred[cn - 5] ^= 1; CHECK(C, relay_node_provision(&g_s.a.node, g_s.w.ws, g_s.w.auth_cose, g_s.w.auth_cose_n, cred, cn, 1, 5) == 1104, "credential with bad authority signature rejected (1104)");
+    tcred(&g_s.w, g_s.b.node.id.x, g_s.b.node.id.y, 3, 1, 0, 0, 0, cred, sizeof cred, &cn); CHECK(C, relay_node_provision(&g_s.a.node, g_s.w.ws, g_s.w.auth_cose, g_s.w.auth_cose_n, cred, cn, 1, 5) == 1104, "credential bound to another device id rejected (1104)");
+    tcred(&g_s.w, g_s.a.node.id.x, g_s.a.node.id.y, 3, 1, 0, 0, 0, cred, sizeof cred, &cn); cred[cn - 5] ^= 1; CHECK(C, relay_node_provision(&g_s.a.node, g_s.w.ws, g_s.w.auth_cose, g_s.w.auth_cose_n, cred, cn, 1, 5) == 1104, "credential with bad authority signature rejected (1104)");
     tnode_close(&g_s.a); }
   /* (f) unrequested transfer */
   { sim_nodes(3, 3); links_up(&g_s.a.node, &g_s.b.node, 100); relay_link_start(&g_la); pump(&g_net);

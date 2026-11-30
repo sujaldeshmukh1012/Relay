@@ -180,25 +180,28 @@ public struct CreditStatus: Equatable, Sendable {
     }
 }
 
-/// Sender-side credit: starts at zero, grows only via a later status value, consumed per payload byte sent.
+/// Sender-side credit (PROTOCOL_CONSTANTS 14.2): `credit_bytes` is a cumulative, nondecreasing per-session total of
+/// first-transmission payload bytes. Initial credit is zero. A lower or repeated value is ignored.
 public struct SendCredit: Sendable {
-    public private(set) var available: Int = 0
+    public private(set) var limit: UInt64 = 0
+    public private(set) var firstTimeSent: UInt64 = 0
     public init() {}
-    public mutating func grant(_ n: UInt64) { available += Int(min(n, UInt64(Int32.max))) }
-    public mutating func refund(_ n: Int) { available += n }
+    public var available: Int { Int(min(limit - firstTimeSent, UInt64(Int32.max))) }
+    public mutating func raise(to credit: UInt64) { if credit > limit { limit = credit } }
+    /// First-time bytes only; RETRANSMIT frames never call this.
     public mutating func consume(_ n: Int) throws {
-        guard n <= available else { throw RelayError(.flowControlViolation, "send with insufficient credit (\(available))") }
-        available -= n
+        guard firstTimeSent + UInt64(n) <= limit else { throw RelayError(.flowControlViolation, "first-time bytes would exceed credit (\(available) left)") }
+        firstTimeSent += UInt64(n)
     }
 }
 
-/// Receiver-side credit: counts each newly received byte once; duplicates are free; over-use is a violation.
+/// Receiver-side credit: `granted` is the cumulative value advertised; each newly received distinct byte is consumed once.
 public struct ReceiveCredit: Sendable {
     public private(set) var granted: Int = 0
     public private(set) var consumed: Int = 0
     public init() {}
     public var outstanding: Int { granted - consumed }
-    public mutating func grant(_ n: Int) { granted += n }
+    public mutating func raise(to total: Int) { if total > granted { granted = total } }
     public mutating func consume(_ n: Int) throws {
         guard n <= outstanding else { throw RelayError(.flowControlViolation, "received \(n) new bytes with \(outstanding) credit") }
         consumed += n

@@ -24,23 +24,23 @@ public final class GoldenVectorRunner {
         registryDir = registryDirectory ?? vectorsDirectory.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("registry")
     }
 
-    private var category = "golden-vector"
-    private func check(_ name: String, _ ok: @autoclosure () throws -> Bool, _ info: String = "") {
+    var category = "golden-vector"
+    func check(_ name: String, _ ok: @autoclosure () throws -> Bool, _ info: String = "") {
         do { let r = try ok(); results.append(ConformanceResult(category: category, name: name, passed: r, detail: r ? "" : "check returned false \(info)")) }
         catch { results.append(ConformanceResult(category: category, name: name, passed: false, detail: "threw \(error)")) }
     }
-    private func expectError(_ name: String, _ code: RelayErrorCode, _ body: () throws -> Void) {
+    func expectError(_ name: String, _ code: RelayErrorCode, _ body: () throws -> Void) {
         do { try body(); results.append(ConformanceResult(category: category, name: name, passed: false, detail: "expected \(code.symbol) but no error")) }
         catch let e as RelayError { results.append(ConformanceResult(category: category, name: name, passed: e.code == code, detail: e.code == code ? "" : "expected \(code.symbol) got \(e)")) }
         catch { results.append(ConformanceResult(category: category, name: name, passed: false, detail: "threw non-RelayError \(error)")) }
     }
 
-    private func load(_ name: String) throws -> [String: Any] {
+    func load(_ name: String) throws -> [String: Any] {
         let d = try Data(contentsOf: dir.appendingPathComponent(name))
         guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw RelayError(.invalidObject, "\(name) not an object") }
         return j
     }
-    private func hex(_ j: [String: Any], _ k: String) throws -> Data {
+    func hex(_ j: [String: Any], _ k: String) throws -> Data {
         guard let s = j[k] as? String, let d = Data(hex: s) else { throw RelayError(.invalidObject, "missing hex \(k)") }
         return d
     }
@@ -48,7 +48,7 @@ public final class GoldenVectorRunner {
     public func runAll() -> [ConformanceResult] {
         results = []
         category = "golden-vector"
-        do { try runChecksums(); try runCanonicalCose(); try runAuth(); try runFabric(); try runNegative(); try runCapabilities(); try runProsp(); try runRegistries(); runConstructedNegatives() }
+        do { try runChecksums(); try runCanonicalCose(); try runAuth(); try runFabric(); try runNegative(); try runCapabilities(); try runProsp(); try runRegistries(); runConstructedNegatives(); try runProspBytes() }
         catch { results.append(ConformanceResult(category: category, name: "vector loading", passed: false, detail: "\(error)")) }
         return results
     }
@@ -165,7 +165,7 @@ public final class GoldenVectorRunner {
         // resume trace
         let tr = f["resume_trace"] as? [String: Any] ?? [:]
         let t = InboundTransfer(objectID: oid, transferID: tidInitiator, total: record.count)
-        var credit = ReceiveCredit(); credit.grant(64)
+        var credit = ReceiveCredit(); credit.raise(to: 64)
         try credit.consume(try t.newByteCount(dec)); t.store(dec)
         check("resume: before checkpoint durable offset is 0", t.durableContiguous == 0 && (tr["power_loss_before_checkpoint_reports_offset"] as? Int) == 0)
         t.markCheckpointed()

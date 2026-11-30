@@ -31,6 +31,10 @@ public struct Evaluation: Sendable {
     public var invalidatedIDs: [Data] = []
     public var activeInvalidations: [Data] = []
     public var requiredDependencies: [Data] = []
+    /// Original node IDs of obligation nodes that evaluated TRUE (spec/05 12.7), ascending.
+    public var satisfiedNodeIDs: [Data] = []
+    /// spec/05 12.4: min over TRUE FRESH nodes of (obs.value + max_age), else the evaluation epoch value.
+    public var freshnessBoundary: UInt64 = 0
     /// node_id hex -> evidence/coverage object IDs that influenced the node's subtree (dependency index).
     public var nodeDependencies: [String: [Data]] = [:]
     public var contextID: Data = Data()
@@ -172,6 +176,7 @@ public enum Evaluator {
         var values = [V](repeating: .unknown, count: flat.count)
         var deps = [Set<Data>](repeating: [], count: flat.count)
         var conflictIDs = Set<Data>()
+        var boundary: UInt64? = nil
         for (i, n) in flat.enumerated() {
             let e = n.expr
             guard let op = e.op else { values[i] = .unsupported; continue }
@@ -209,7 +214,10 @@ public enum Evaluator {
                     // the freshest agreeing observation (greatest observed value, then smallest ID) represents the value
                     let obs = r.perSourceSelected.sorted { ($1.observed.value, $1.objectID.hex) < ($0.observed.value, $0.objectID.hex) }.first!.observed
                     if obs.kind != p.kind || ctx.epoch.kind != p.kind || ctx.timeConfidence.rawValue < p.minConf { values[i] = .unknown }
-                    else { values[i] = Truth.fresh(evalValue: ctx.epoch.value, evalUncertainty: UInt64(ctx.epoch.uncertainty), obsValue: obs.value, obsUncertainty: UInt64(obs.uncertainty), maxAge: p.maxAge) }
+                    else {
+                        values[i] = Truth.fresh(evalValue: ctx.epoch.value, evalUncertainty: UInt64(ctx.epoch.uncertainty), obsValue: obs.value, obsUncertainty: UInt64(obs.uncertainty), maxAge: p.maxAge)
+                        if values[i] == .true { let b = obs.value &+ p.maxAge; boundary = min(boundary ?? b, b) }
+                    }
                 }
             case .authSource:
                 guard let s = e.selector, let role = e.role else { values[i] = .invalid; break }
@@ -229,6 +237,7 @@ public enum Evaluator {
         for b in c.globalBlockerNodeIDs { for (i, n) in flat.enumerated() where n.expr.nodeID == b && n.expr.op == .block { rootVals.append(values[i]) } }
         out.rootValue = Truth.and(rootVals)
         out.state = ResultState(out.rootValue)
+        out.freshnessBoundary = boundary ?? ctx.epoch.value
         out.nodeValues = flat.enumerated().map { ($1.expr.nodeID, values[$0]) }
         for (i, n) in flat.enumerated() { out.nodeDependencies[n.expr.nodeID.hex, default: []] = ascending(Array(deps[i].union(out.nodeDependencies[n.expr.nodeID.hex] ?? []))) }
         out.conflictingEvidence = ascending(Array(conflictIDs))
@@ -237,7 +246,8 @@ public enum Evaluator {
         // ---- residual: replace TRUE/FALSE nodes with CONST (bottom-up; unreplaced nodes keep their original node_id)
         var res = [Expr](); res.reserveCapacity(flat.count)
         for (i, n) in flat.enumerated() {
-            if values[i] == .true || values[i] == .false { res.append(Expr.const(values[i])); continue }
+            // spec/05 12.7: ONLY obligation nodes are replaced; AND/OR/NOT/THRESHOLD/BLOCK keep their node IDs.
+            if (values[i] == .true || values[i] == .false), n.expr.op?.isEvidenceLeaf == true { res.append(Expr.const(values[i])); continue }
             var e = n.expr; var next = 0; var newArgs: [Arg] = []
             for a in e.args { if case .child = a { newArgs.append(.child(res[n.children[next]])); next += 1 } else { newArgs.append(a) } }
             e.args = newArgs; res.append(e)
@@ -245,7 +255,9 @@ public enum Evaluator {
         out.residual = res[rootIdx]
         let selectorsInContract = Set(flat.flatMap { $0.expr.selectorsUsed })
         out.consultedEvidence = ascending(admitted.filter { selectorsInContract.contains(Selector(entity: $0.entityID, predicate: $0.predicateID)) }.map { $0.objectID })
-        out.requiredDependencies = ascending(Array(Set(admitted.filter { out.consultedEvidence.contains($0.objectID) }.flatMap { $0.dependencies })))
+        // spec/05 12.9: required_dependencies = contract ID + authorization_context IDs of every cited evidence atom
+        out.requiredDependencies = ascending(Array(Set([c.contractID].filter { !$0.isEmpty } + admitted.filter { out.consultedEvidence.contains($0.objectID) }.map { $0.authorizationContext })))
+        out.satisfiedNodeIDs = ascending(Array(Set(zip(flat, values).filter { $0.0.expr.op?.isEvidenceLeaf == true && $0.1 == .true }.map { $0.0.expr.nodeID })))
         return out
     }
 
@@ -260,8 +272,8 @@ public enum Evaluator {
         guard !rules.isEmpty else { return "no source rule for predicate (opaque evidence)" }
         guard rules.contains(where: { trust.hasRole(a.sourceID, $0.role, at: a.observed) }) else { return "source lacks role for predicate" }
         guard a.confirmation == Confirmation.observed.rawValue || a.confirmation == Confirmation.confirmed.rawValue else { return "CANDIDATE evidence is never admissible" }
-        guard a.unitID <= UnitID.maxKnown else { return "unit not allowed" }
-        for d in a.dependencies { guard known.contains(d) else { return "missing dependency \(d.hex.prefix(8))" }; guard !inactive.contains(d) else { return "dependency invalidated" } }
+        guard a.unitID <= UnitID.maxWorkspaceDefined else { return "reserved unit id (256..65535)" }
+        for d in a.dependencies + [a.authorizationContext] { guard known.contains(d) else { return "missing dependency \(d.hex.prefix(8))" }; guard !inactive.contains(d) else { return "dependency invalidated" } }
         guard !inactive.contains(a.objectID) else { return "invalidated" }
         return nil
     }

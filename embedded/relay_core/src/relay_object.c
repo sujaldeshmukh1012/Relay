@@ -170,12 +170,12 @@ static const relay_sch S_SCOPE = { .k = K_MAP, .f = F_SCOPE, .nf = NF(F_SCOPE) }
 static const relay_sfield F_ECTX[] = { {0, &S_SCOPE, 0}, {1, &S_EPOCH, 0}, {2, &S_U2, 0}, {3, &S_U64, 0}, {4, &S_B32, 0} };
 static const relay_sch S_ECTX = { .k = K_MAP, .f = F_ECTX, .nf = NF(F_ECTX) };
 static const relay_sch S_OBJREFS = { .k = K_ARR, .fl = F_SORTED, .min = 0, .max = 64, .elem = &S_B32 };
-static const relay_sch S_ARR_B16_0_128 = { .k = K_ARR, .min = 0, .max = 128, .elem = &S_B16 };
-static const relay_sch S_ARR_B16_1_128 = { .k = K_ARR, .min = 1, .max = 128, .elem = &S_B16 };
-static const relay_sch S_ARR_B16_0_32 = { .k = K_ARR, .min = 0, .max = 32, .elem = &S_B16 };
-static const relay_sch S_ARR_B16_1_32 = { .k = K_ARR, .min = 1, .max = 32, .elem = &S_B16 };
+static const relay_sch S_ARR_B16_0_128 = { .k = K_ARR, .fl = F_SORTED, .min = 0, .max = 128, .elem = &S_B16 };
+static const relay_sch S_ARR_B16_1_128 = { .k = K_ARR, .fl = F_SORTED, .min = 1, .max = 128, .elem = &S_B16 };
+static const relay_sch S_ARR_B16_0_32 = { .k = K_ARR, .fl = F_SORTED, .min = 0, .max = 32, .elem = &S_B16 };
+static const relay_sch S_ARR_B16_1_32 = { .k = K_ARR, .fl = F_SORTED, .min = 1, .max = 32, .elem = &S_B16 };
 static const relay_sch S_ARR_B32_0_32 = { .k = K_ARR, .fl = F_SORTED, .min = 0, .max = 32, .elem = &S_B32 };
-static const relay_sch S_ARR_U32_1_32 = { .k = K_ARR, .min = 1, .max = 32, .elem = &S_U32 };
+static const relay_sch S_ARR_U32_1_32 = { .k = K_ARR, .fl = F_SORTED, .min = 1, .max = 32, .elem = &S_U32 };
 static const relay_sch S_ARR_EMPTY = { .k = K_ARR, .min = 0, .max = 0, .elem = &S_U8 };
 
 /* tuples */
@@ -192,15 +192,15 @@ static const relay_sch S_RESE = { .k = K_TUP, .tup = T_RES, .nt = 2 };
 static const relay_sch S_RESES = { .k = K_ARR, .fl = F_SORTED, .min = 0, .max = 64, .elem = &S_RESE };
 static const relay_sch *const T_SRC[] = { &S_U32, &S_U32 };
 static const relay_sch S_SRCE = { .k = K_TUP, .tup = T_SRC, .nt = 2 };
-static const relay_sch S_SRCS = { .k = K_ARR, .min = 0, .max = 32, .elem = &S_SRCE };
+static const relay_sch S_SRCS = { .k = K_ARR, .fl = F_SORTED, .min = 0, .max = 32, .elem = &S_SRCE };
 static const relay_sch *const T_FR[] = { &S_U32, &S_U64, &S_U2, &S_U2 };
 static const relay_sch S_FRE = { .k = K_TUP, .tup = T_FR, .nt = 4 };
 static const relay_sch S_FREN = { .k = K_TUP, .fl = F_NULLABLE, .tup = T_FR, .nt = 4 };
-static const relay_sch S_FRS = { .k = K_ARR, .min = 0, .max = 32, .elem = &S_FRE };
+static const relay_sch S_FRS = { .k = K_ARR, .fl = F_SORTED, .min = 0, .max = 32, .elem = &S_FRE };
 static const relay_sch *const T_CV[] = { &S_U32, &S_B32, &S_BOOL };
 static const relay_sch S_CVE = { .k = K_TUP, .tup = T_CV, .nt = 3 };
 static const relay_sch S_CVEN = { .k = K_TUP, .fl = F_NULLABLE, .tup = T_CV, .nt = 3 };
-static const relay_sch S_CVS = { .k = K_ARR, .min = 0, .max = 32, .elem = &S_CVE };
+static const relay_sch S_CVS = { .k = K_ARR, .fl = F_SORTED, .min = 0, .max = 32, .elem = &S_CVE };
 static const relay_sch *const T_LIM[] = { &S_U16, &S_U8, &S_U16 };
 static const relay_sch S_LIM = { .k = K_TUP, .tup = T_LIM, .nt = 3 };
 static const relay_sch *const T_GAP[] = { &S_U64, &S_U64 };
@@ -223,7 +223,7 @@ static const relay_sfield F_CLOSE[] = { FLD(0,S_U16), FLD(1,S_U64) };
 static const relay_sfield F_MC[] = { FLD(0,S_U32), FLD(1,S_TS_Q), FLD(2,S_SCOPE), FLD(3,S_EXPR), FLD(4,S_SRCS), FLD(5,S_FRS), FLD(6,S_CVS),
   FLD(7,S_B32), FLD(8,S_ARR_EMPTY), FLD(9,S_LIM), FLD(10,S_ARR_B16_0_32) };
 static const relay_sfield F_CAP[] = { FLD(0,S_B32), FLD(1,S_U32), FLD(2,S_SCOPE), FLD(3,S_ECTX), FLD(4,S_EXPR), FLD(5,S_ARR_B16_0_128),
-  FLD(6,S_ARR_B16_0_128), FLD(7,S_OBJREFS), FLD(8,S_OBJREFS), FLD(9,S_OBJREFS), FLD(10,S_OBJREFS), FLD(11,S_OBJREFS), FLD(12,S_EPOCHN), FLD(13,S_U8) };
+  FLD(6,S_ARR_B16_0_128), FLD(7,S_OBJREFS), FLD(8,S_OBJREFS), FLD(9,S_OBJREFS), FLD(10,S_OBJREFS), FLD(11,S_OBJREFS), FLD(12,S_EPOCHN), FLD(13,S_U8), FLD(14,S_OBJREFS) };
 static const relay_sfield F_WR[] = { FLD(0,S_B32), FLD(1,S_ARR_B16_1_32), FLD(2,S_ARR_U32_1_32), FLD(3,S_ARR_B32_0_32), FLD(4,S_FREN), FLD(5,S_CVEN), FLD(6,S_U32), FLD(7,S_EPOCH) };
 static const relay_sfield F_EV[] = { FLD(0,S_B32), FLD(1,S_U32), FLD(2,S_TYPED), FLD(3,S_U16), FLD(4,S_B32), FLD(5,S_U64), FLD(6,S_EPOCH), FLD(7,S_NULL),
   FLD(8,S_U2), FLD(9,S_B32), FLD(10,S_OBJREFS), FLD(11,S_B32) };
@@ -245,16 +245,6 @@ static const relay_sch *const T_PROTO[] = { &S_U1X, &S_U0 };
 static const relay_sch S_PROTO = { .k = K_TUP, .tup = T_PROTO, .nt = 2 };
 static const relay_sch S_PAYMAP = { .k = K_ANY };
 
-/* sort key of the element at c: bstr bytes, or first bstr/uint of a tuple */
-static bool sortkey(relay_cur c, bool tup, const uint8_t **p, size_t *n, uint64_t *u, bool *isu) {
-  size_t cnt;
-  if (tup && !rc_arr(&c, &cnt)) return false;
-  *isu = false;
-  if (rc_bstr(&c, p, n)) return true;
-  if (rc_uint(&c, u)) { *isu = true; return true; }
-  return false;
-}
-
 static int sch_check(relay_cur *c, const relay_sch *s, int lvl) {
   if (lvl > 8) return RELAY_E_INVALID_OBJECT;
   if ((s->fl & F_NULLABLE) && rc_null(c)) return 0;
@@ -274,7 +264,7 @@ static int sch_check(relay_cur *c, const relay_sch *s, int lvl) {
     case K_AUD: {
       if (rc_bstr(c, &p, &n)) return n == 32 ? 0 : RELAY_E_INVALID_OBJECT;
       size_t cnt; if (!rc_arr(c, &cnt) || cnt < 1 || cnt > 16) return RELAY_E_INVALID_OBJECT;
-      for (size_t k = 0; k < cnt; k++) if (!rc_bstr(c, &p, &n) || n != 32) return RELAY_E_INVALID_OBJECT;
+      const uint8_t *pv = NULL; for (size_t k = 0; k < cnt; k++) { if (!rc_bstr(c, &p, &n) || n != 32) return RELAY_E_INVALID_OBJECT; if (pv && memcmp(pv, p, 32) >= 0) return RELAY_E_INVALID_OBJECT; pv = p; }
       return 0; }
     case K_FIXED: {
       size_t cnt; int64_t co, ex;
@@ -303,18 +293,12 @@ static int sch_check(relay_cur *c, const relay_sch *s, int lvl) {
         return 0;
       }
       if (cnt < s->min || cnt > s->max) return RELAY_E_INVALID_OBJECT;
-      const uint8_t *pp = NULL; size_t pn = 0; uint64_t pu = 0; bool pisu = false, have = false; uint64_t prev_end = 0;
+      const uint8_t *pp = NULL; size_t pn = 0; bool have = false; uint64_t prev_end = 0;
       for (size_t k = 0; k < cnt; k++) {
-        if (s->fl & F_SORTED) {
-          const uint8_t *kp = NULL; size_t kn = 0; uint64_t ku = 0; bool isu = false;
-          if (!sortkey(*c, s->elem->k == K_TUP, &kp, &kn, &ku, &isu)) return RELAY_E_INVALID_OBJECT;
-          if (have) {
-            int cmp = isu ? (ku > pu) - (ku < pu) : 0;
-            if (!isu) { size_t m = kn < pn ? kn : pn; cmp = memcmp(kp, pp, m); if (!cmp) cmp = (kn > pn) - (kn < pn); }
-            (void)pisu;
-            if (cmp <= 0) return RELAY_E_INVALID_OBJECT;       /* unsorted or duplicate set member */
-          }
-          pp = kp; pn = kn; pu = ku; pisu = isu; have = true;
+        if (s->fl & F_SORTED) {   /* set-like: strictly ascending bytewise by canonical encoding of the whole element */
+          const uint8_t *kp; size_t kn; if (!rc_span(c, &kp, &kn)) return RELAY_E_INVALID_OBJECT;
+          if (have) { size_t m = kn < pn ? kn : pn; int cmp = memcmp(kp, pp, m); if (!cmp) cmp = (kn > pn) - (kn < pn); if (cmp <= 0) return RELAY_E_INVALID_OBJECT; }
+          pp = kp; pn = kn; have = true;
         }
         if (s->fl & F_RANGES) {
           relay_cur t = *c; size_t tc; uint64_t a, e2;

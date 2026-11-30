@@ -22,7 +22,7 @@ Build one Verification Participant profile. Do not begin QR, Wi-Fi, AI, Firebase
 
 ### Incoming durable object
 
-Apply in this exact order: transport bounds → complete record reassembly → CBOR syntax/bounds → deterministic-byte equality → COSE protected-header schema → known-key lookup → device-ID/key binding → object-ID recomputation → low-S signature → envelope/payload schema → time validity → workspace trust → role authorization → dependency state → transactional commit → signed durable ACK. Never ACK before commit.
+Apply in this exact order: transport bounds → complete record reassembly → CBOR syntax/bounds → deterministic-byte equality → COSE protected-header schema → envelope structure → known-key lookup (HELLO: key from payload) → device-ID/key binding → object-ID recomputation → low-S signature → full payload schema → time validity → workspace trust → role authorization → dependency state → transactional commit → signed durable ACK. Never ACK before commit.
 
 Session control types 1–10 use the same validation through authorization but are processed in the session state machine, are not inventoried or committed as durable application objects, and are never ACKed. An ACK is never acknowledged.
 

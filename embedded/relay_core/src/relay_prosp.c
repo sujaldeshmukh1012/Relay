@@ -69,6 +69,7 @@ static int check_node_id(const relay_xnode *nd, const uint8_t *args, const uint8
   return memcmp(h, nd->id, 16) ? RELAY_E_INVALID_OBJECT : 0;
 }
 static bool is_cmp(uint8_t op) { return op >= RELAY_OP_EQ && op <= RELAY_OP_GE; }
+static bool is_obl(uint8_t op) { return is_cmp(op) || (op >= RELAY_OP_PRESENT && op <= RELAY_OP_COVERED); }
 
 static int open_node(relay_cur *c, relay_expr *ex, pframe *st, int *sp, int parent) {
   int depth = *sp + 1;
@@ -92,14 +93,15 @@ static int open_node(relay_cur *c, relay_expr *ex, pframe *st, int *sp, int pare
     case RELAY_OP_THRESHOLD: { uint64_t k; const uint8_t *s0 = c->p; if (!rc_uint(c, &k) || k > 255) return RELAY_E_INVALID_OBJECT; nd->k = (uint32_t)k; nd->raw = s0; nd->rawn = (uint16_t)(c->p - s0); kids = nargs - 1; break; }
     default: {
       relay_term t; uint64_t u; const uint8_t *p; const uint8_t *e; uint32_t pr;
-      if (is_cmp((uint8_t)op)) { for (int i = 0; i < 2; i++) { if (!term_read(c, &t)) return RELAY_E_INVALID_OBJECT; if (t.is_sel) ex->obligations++; } }
+      if (is_cmp((uint8_t)op)) { for (int i = 0; i < 2; i++) { if (!term_read(c, &t)) return RELAY_E_INVALID_OBJECT; } }
       else {
-        if (!sel_read(c, &e, &pr)) return RELAY_E_INVALID_OBJECT; ex->obligations++;
+        if (!sel_read(c, &e, &pr)) return RELAY_E_INVALID_OBJECT;
         if (op == RELAY_OP_FRESH) { uint64_t a, k2, m; if (!rc_uint(c, &a) || !rc_uint(c, &k2) || k2 > 2 || !rc_uint(c, &m) || m > 2) return RELAY_E_INVALID_OBJECT; }
         else if (op == RELAY_OP_AUTH_SOURCE) { if (!rc_uint(c, &u) || u > 0xFFFFFFFFu) return RELAY_E_INVALID_OBJECT; }
         else if (op == RELAY_OP_COVERED) { size_t pn; if (!rc_bstr(c, &p, &pn) || pn != 32) return RELAY_E_INVALID_OBJECT; }
       }
       nd->raw = args; nd->rawn = (uint16_t)(c->p - args);
+      ex->obligations++;                 /* spec/05 s12.1: each evidence-consuming node counts once */
     }
   }
   if (kids) {
@@ -297,6 +299,12 @@ static bool dep_exists(const ectx *c, const uint8_t id[32]) {
   for (size_t i = 0; i < e->ninvs; i++) if (!memcmp(e->invs[i].id, id, 32)) return true;
   return e->exists ? e->exists(e->eu, id) : false;
 }
+static bool dep_ok(const ectx *c, const uint8_t id[32]) {
+  if (!dep_exists(c, id)) return false;
+  for (size_t i = 0; i < c->e->natoms && i < RELAY_MAX_EVIDENCE; i++) if (!memcmp(c->e->atoms[i].id, id, 32) && c->atom_inactive[i]) return false;
+  for (size_t i = 0; i < c->e->ncovs && i < RELAY_MAX_COVERAGE; i++) if (!memcmp(c->e->covs[i].id, id, 32) && c->cov_inactive[i]) return false;
+  return true;
+}
 static void compute_inactive(ectx *c) {
   const relay_evset *e = c->e; const relay_evalctx *x = c->x;
   for (size_t v = 0; v < e->ninvs && v < RELAY_MAX_INVALIDATIONS; v++) {
@@ -328,13 +336,14 @@ static void compute_admissible(ectx *c) {
     if (ok && k->nents && !ent_in(c->x->ents, c->x->nents, a->entity)) ok = false;           /* scope */
     if (ok && !a->origin_matches_source) ok = false;
     if (ok) { uint32_t roles = roles_of(e, a->source); bool auth = false;
-      for (int s = 0; s < k->nsr; s++) if (k->sr[s].pred == a->pred && (roles & k->sr[s].role)) auth = true;
+      for (int s = 0; s < k->nsr; s++) if (k->sr[s].pred == a->pred && (roles & k->sr[s].role) == k->sr[s].role && k->sr[s].role) auth = true;   /* all bits of the rule role (s14.4) */
       ok = auth; }
     if (ok) { relay_cur d = a->deps; size_t n; const uint8_t *p; size_t pn; rc_arr(&d, &n);
-      for (size_t j = 0; j < n && ok; j++) { rc_bstr(&d, &p, &pn); if (!dep_exists(c, p)) ok = false; } }
+      for (size_t j = 0; j < n && ok; j++) { rc_bstr(&d, &p, &pn); if (!dep_ok(c, p)) ok = false; }
+      if (ok && !dep_ok(c, a->auth_ctx)) ok = false; }   /* dependencies and authorization_context: known and not directly invalidated (non-transitive) */
     if (ok && c->atom_inactive[i]) { ok = false; c->r->excluded_inactive++; continue; }
     if (ok && (a->confirmation != 1 && a->confirmation != 2)) ok = false;                      /* CANDIDATE never admissible */
-    if (ok && a->unit > 6) ok = false;
+    if (ok && a->unit > 255) ok = false;                                                       /* 256..65535 reserved */
     c->adm[i] = ok; if (!ok) c->r->excluded_inadmissible++;
   }
 }
@@ -437,7 +446,7 @@ static uint8_t eval_leaf(ectx *c, const relay_xnode *nd, uint8_t *bok, uint64_t 
     case RELAY_OP_FRESH: return eval_fresh(c, nd, bok, bnd);
     case RELAY_OP_AUTH_SOURCE: { uint64_t role; sel_read(&a, &ent, &pred); rc_uint(&a, &role); resolve(c, ent, pred, &rr);
       if (rr.nb == 0) return RELAY_V_UNKNOWN;
-      for (int j = 0; j < rr.nb; j++) if (!(roles_of(c->e, rr.best[j]->source) & role)) return RELAY_V_FALSE;
+      for (int j = 0; j < rr.nb; j++) if ((roles_of(c->e, rr.best[j]->source) & role) != role) return RELAY_V_FALSE;
       return RELAY_V_TRUE; }
     case RELAY_OP_COVERED: { const uint8_t *src; size_t sn; sel_read(&a, &ent, &pred); rc_bstr(&a, &src, &sn);
       int s = cov_state(c, src, ent); return s == 1 ? RELAY_V_TRUE : s == 2 ? RELAY_V_FALSE : RELAY_V_UNKNOWN; }
@@ -494,12 +503,9 @@ int relay_prosp_eval(const relay_contract *k, const relay_evalctx *x, const rela
   root = comb(mask, AND_ORD);
   r->root_value = root; r->state = (uint8_t)relay_value_to_state(root);
   if (bok) { r->freshness_boundary.kind = x->epoch.kind; r->freshness_boundary.value = bnd; r->freshness_boundary.uncertainty = 0; }
-  /* residual: replace maximal TRUE/FALSE non-CONST nodes */
-  uint8_t repl[RELAY_MAX_NODES]; int skip = -1;
-  for (int i = 0; i < k->ex.count; i++) {
-    repl[i] = 0; if (skip >= 0 && k->ex.n[i].depth > skip) continue; skip = -1;
-    if (k->ex.n[i].op != RELAY_OP_CONST && (r->val[i] == RELAY_V_TRUE || r->val[i] == RELAY_V_FALSE)) { repl[i] = (uint8_t)(r->val[i] + 1); skip = k->ex.n[i].depth; }
-  }
+  /* canonical Eval residual (spec/05 s12.7): ONLY obligation nodes valued TRUE/FALSE become CONST; interior nodes keep their ids */
+  uint8_t repl[RELAY_MAX_NODES];
+  for (int i = 0; i < k->ex.count; i++) { repl[i] = (is_obl(k->ex.n[i].op) && (r->val[i] == RELAY_V_TRUE || r->val[i] == RELAY_V_FALSE)) ? (uint8_t)(r->val[i] + 1) : 0; }
   if (relay_expr_encode(&k->ex, repl, r->residual, sizeof r->residual, &r->residual_n) != 0) { r->state = RELAY_S_INVALID; r->root_value = RELAY_V_INVALID; }
   return 0;
 }
@@ -533,12 +539,14 @@ int relay_verify_reduction(const relay_contract *k, const relay_evalctx *x, cons
   relay_prosp_eval(k, x, e, &res);                                 /* recompute from the ORIGINAL contract */
   if (res.state == RELAY_S_INVALID || res.state == RELAY_S_UNSUPPORTED) return RELAY_E_INVALID_REDUCTION;
   memset(repl, 0, sizeof repl);
-  for (size_t i = 0; i < rd->nreduced; i++) {
+  for (size_t i = 0; i < rd->nreduced; i++) {                        /* outermost first, as listed (spec/05 s12.8) */
     int ci = -1, pi = -1;
     for (int j = 0; j < k->ex.count; j++) if (!memcmp(k->ex.n[j].id, rd->reduced[i], 16)) ci = j;
     for (int j = 0; j < parent.count; j++) if (!memcmp(parent.n[j].id, rd->reduced[i], 16)) pi = j;
-    if (ci < 0 || pi < 0 || parent.n[pi].op == RELAY_OP_CONST) return RELAY_E_INVALID_REDUCTION;
+    if (ci < 0 || pi < 0 || k->ex.n[ci].op == RELAY_OP_CONST || parent.n[pi].op == RELAY_OP_CONST) return RELAY_E_INVALID_REDUCTION;
     if (res.val[ci] != RELAY_V_TRUE && res.val[ci] != RELAY_V_FALSE) return RELAY_E_INVALID_REDUCTION;  /* only TRUE/FALSE may be replaced */
+    if (repl[pi]) return RELAY_E_INVALID_REDUCTION;                  /* already replaced */
+    for (int j = pi - 1, d = parent.n[pi].depth; j >= 0 && d > 0; j--) if (parent.n[j].depth < d) { d = parent.n[j].depth; if (repl[j]) return RELAY_E_INVALID_REDUCTION; }
     repl[pi] = (uint8_t)(res.val[ci] + 1);
   }
   if (relay_expr_encode(&parent, repl, out, sizeof out, &on) != 0) return RELAY_E_INVALID_REDUCTION;
@@ -582,5 +590,35 @@ int relay_encode_verification_result(const relay_contract *k, const relay_evalct
   relay_w_uint(&w, 7); w_ids(&w, r->conflict_ids, r->n_conf);
   relay_w_uint(&w, 8); relay_w_null(&w);
   relay_w_uint(&w, 9); relay_w_epoch(&w, &r->freshness_boundary);
+  if (w.ovf) return RELAY_L_BUFFER; *n = w.len; return 0;
+}
+
+/* ============================ capsules (spec/05 s12.9) ============================ */
+static void sort16(uint8_t (*a)[16], size_t n) { for (size_t i = 1; i < n; i++) for (size_t j = i; j > 0 && memcmp(a[j - 1], a[j], 16) > 0; j--) { uint8_t t[16]; memcpy(t, a[j], 16); memcpy(a[j], a[j - 1], 16); memcpy(a[j - 1], t, 16); } }
+size_t relay_residual_node_ids(const uint8_t *res, size_t rn, uint8_t (*ids)[16], size_t cap) {
+  static relay_expr px; size_t n = 0;
+  if (relay_expr_parse(relay_cur_make(res, rn), &px) != 0) return 0;
+  for (int i = 0; i < px.count && n < cap; i++) if (px.n[i].op != RELAY_OP_CONST) memcpy(ids[n++], px.n[i].id, 16);
+  sort16(ids, n); return n;
+}
+size_t relay_satisfied_ids(const relay_contract *k, const relay_result *r, uint8_t (*ids)[16], size_t cap) {
+  size_t n = 0;
+  for (int i = 0; i < k->ex.count && n < cap; i++) if (is_obl(k->ex.n[i].op) && r->val[i] == RELAY_V_TRUE) memcpy(ids[n++], k->ex.n[i].id, 16);
+  sort16(ids, n); return n;
+}
+static void w_ids16(relay_w *w, const uint8_t (*a)[16], size_t n) { relay_w_arr(w, n); for (size_t i = 0; i < n; i++) relay_w_bstr(w, a[i], 16); }
+static void w_ids32(relay_w *w, const uint8_t (*a)[32], size_t n) { relay_w_arr(w, n); for (size_t i = 0; i < n; i++) relay_w_bstr(w, a[i], 32); }
+int relay_capsule_encode(const relay_contract *k, const relay_evalctx *x, const uint8_t *res, size_t rn, const relay_capsule_spec *sp, uint8_t *out, size_t cap, size_t *n) {
+  relay_w w; relay_w_init(&w, out, cap); const uint8_t *ep; size_t en; relay_cur t = k->ents_cur;
+  relay_w_map(&w, 15);
+  relay_w_uint(&w, 0); relay_w_bstr(&w, k->id, 32); relay_w_uint(&w, 1); relay_w_uint(&w, k->version);
+  relay_w_uint(&w, 2); relay_w_map(&w, 2); relay_w_uint(&w, 0); relay_w_bstr(&w, k->scope_id, 32); relay_w_uint(&w, 1);
+  if (rc_span(&t, &ep, &en)) relay_w_raw(&w, ep, en); else relay_w_arr(&w, 0);
+  relay_w_uint(&w, 3); write_evalctx(&w, x); relay_w_uint(&w, 4); relay_w_raw(&w, res, rn);
+  relay_w_uint(&w, 5); w_ids16(&w, sp->rem, sp->nrem); relay_w_uint(&w, 6); w_ids16(&w, sp->sat, sp->nsat);
+  relay_w_uint(&w, 7); w_ids32(&w, sp->req, sp->nreq); relay_w_uint(&w, 8); w_ids32(&w, sp->conf, sp->nconf);
+  relay_w_uint(&w, 9); w_ids32(&w, sp->cov, sp->ncov); relay_w_uint(&w, 10); w_ids32(&w, sp->ev, sp->nev);
+  relay_w_uint(&w, 11); w_ids32(&w, sp->par, sp->npar); relay_w_uint(&w, 12); relay_w_null(&w);
+  relay_w_uint(&w, 13); relay_w_uint(&w, sp->hops); relay_w_uint(&w, 14); w_ids32(&w, sp->inv, sp->ninv);
   if (w.ovf) return RELAY_L_BUFFER; *n = w.len; return 0;
 }

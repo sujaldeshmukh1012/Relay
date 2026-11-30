@@ -98,7 +98,7 @@ Durable object sequence is monotonically increasing per `(origin_device_id,works
 
 `object_id = SHA-256(canonical CBOR bytes of the complete immutable object map)`.
 
-Signed record is COSE_Sign1 array `[protected:bstr, unprotected:{}, payload:bstr, signature:bstr64]`, optionally tagged with CBOR tag 18 on export; MIP-1 transmitters MUST omit tag 18 and receivers MUST accept either form. The protected map is `{1:-7,3:"application/relay+cbor",4:device_id}` and its exact canonical bytes are signed. The unprotected map MUST be empty in v1. External AAD is the empty byte string. The outer transfer record is `{0:object_id,1:cose_sign1}`; no forwarding map is permitted in MIP-1.
+Signed record is COSE_Sign1 array `[protected:bstr, unprotected:{}, payload:bstr, signature:bstr64]`, optionally tagged with CBOR tag 18 on export; MIP-1 transmitters MUST omit tag 18 and receivers MUST accept either form. The protected map is `{1:-7,3:"application/relay+cbor",4:device_id}` and its exact canonical bytes are signed. The unprotected map MUST be empty in v1. External AAD is the empty byte string. The outer transfer record is `{0:object_id bstr32,1:cose_sign1 bstr}` where key 1 is a byte string holding the exact bytes of the untagged COSE_Sign1 array; no forwarding map is permitted in MIP-1. See §14.1.
 
 HELLO contains the public key and is self-signed. The receiver derives the device ID from that key, compares it with envelope field 3 and protected `kid`, then verifies the signature. This proves key possession only; workspace trust is established later.
 
@@ -140,7 +140,7 @@ Keys `0..127` are mandatory-to-understand. Keys `128..255` are optional-to-under
 | Type | Key: name and type |
 |---|---|
 | MISSION_CONTRACT | `0 contract_version uint32`; `1 question tstr 1..256 bytes`; `2 scope`; `3 expression`; `4 source_rules array 0..32 of [predicate uint32,role uint32]`; `5 freshness_rules array 0..32 of [predicate uint32,max_age uint64,epoch_kind uint8,min_confidence uint8]`; `6 coverage_rules array 0..32 of [predicate uint32,source bstr32,closed_world bool]`; `7 trust_policy_id bstr32`; `8 approval_ids array, exactly empty in MIP-1`; `9 limits [max_nodes,max_depth,max_obligations]`; `10 global_blocker_node_ids array 0..32 bstr16` |
-| PROOF_CAPSULE | `0 contract_id bstr32`; `1 contract_version uint32`; `2 scope`; `3 evaluation_context`; `4 residual_expression`; `5 remaining_node_ids array 0..128 bstr16`; `6 satisfied_node_ids array 0..128 bstr16`; `7 required_dependencies object-reference-list`; `8 conflict_ids object-reference-list`; `9 coverage_ids object-reference-list`; `10 evidence_ids object-reference-list`; `11 parent_capsule_ids object-reference-list`; `12 valid_until epoch-or-null`; `13 max_forward_hops uint8` |
+| PROOF_CAPSULE | `0 contract_id bstr32`; `1 contract_version uint32`; `2 scope`; `3 evaluation_context`; `4 residual_expression`; `5 remaining_node_ids array 0..128 bstr16`; `6 satisfied_node_ids array 0..128 bstr16`; `7 required_dependencies object-reference-list`; `8 conflict_ids object-reference-list`; `9 coverage_ids object-reference-list`; `10 evidence_ids object-reference-list`; `11 parent_capsule_ids object-reference-list`; `12 valid_until epoch-or-null`; `13 max_forward_hops uint8`; `14 invalidation_ids object-reference-list` |
 | WITNESS_REQUEST | `0 capsule_id bstr32`; `1 node_ids array 1..32 bstr16`; `2 predicate_ids array 1..32 uint32`; `3 authorized_source_ids array 0..32 bstr32`; `4 freshness_rule-or-null`; `5 coverage_rule-or-null`; `6 max_bytes uint32`; `7 expires epoch` |
 | EVIDENCE_ATOM | `0 entity_id bstr32`; `1 predicate_id uint32`; `2 value typed-value`; `3 unit_id uint16`; `4 source_id bstr32`; `5 source_sequence uint64`; `6 observed_epoch epoch`; `7 uncertainty fixed-point-or-null`; `8 confirmation uint8`; `9 observation_commitment bstr32`; `10 dependencies object-reference-list`; `11 authorization_context bstr32` |
 | COVERAGE_ATTESTATION | `0 source_id bstr32`; `1 scope`; `2 sequence_start uint64`; `3 sequence_end uint64`; `4 epoch_start epoch`; `5 epoch_end epoch`; `6 set_commitment bstr32`; `7 gaps array 0..32 of [start uint64,end uint64]` sorted/nonoverlapping |
@@ -218,7 +218,7 @@ All integers are unsigned big-endian. Header is 70 bytes. `total` is the complet
 
 `header_crc32c` is CRC-32C Castagnoli over the preceding 66 header bytes. Payload follows, then `payload_sha256[32]`. Flags: `0x01 FIRST`, `0x02 FINAL`, `0x04 RETRANSMIT`; bits 3–7 MUST be zero. A frame is invalid unless `length` equals received payload bytes, `offset+length<=total`, `total<=negotiated max_object_record`, and SHA-256(payload) matches.
 
-Credit/status message on the Status characteristic is canonical CBOR `{0:session_id,1:credit_bytes,2:max_concurrent,3:acks}`, where `acks` is 0..32 entries `[transfer_id,contiguous_offset,missing_ranges]`; each range is `[start,end)` sorted/nonoverlapping. Initial credit is zero until explicitly advertised. Credit counts payload bytes, is consumed once per newly received byte, and is replenished only by a later status value.
+Credit/status message on the Status characteristic (semantics in §14.2) is canonical CBOR `{0:session_id,1:credit_bytes,2:max_concurrent,3:acks}`, where `acks` is 0..32 entries `[transfer_id,contiguous_offset,missing_ranges]`; each range is `[start,end)` sorted/nonoverlapping. Initial credit is zero until explicitly advertised. Credit counts payload bytes, is consumed once per newly received byte, and is replenished only by a later status value.
 
 `session_id = first4(SHA-256(initiator_nonce || responder_nonce))`, interpreted as uint32 big-endian. `transfer_id = first16(SHA-256(object_id || sender_device_id || session_id_be))`. Initial frames are sent in ascending offset with payload length `min(negotiated_max_fragment_payload,total-offset)`. FIRST is set exactly at offset 0; FINAL exactly when `offset+length=total`. Retransmissions set RETRANSMIT and preserve the same offset/bytes.
 
@@ -245,3 +245,45 @@ Unit IDs: `0 NONE`, `1 BOOLEAN`, `2 COUNT`, `3 MILLISECOND`, `4 METER`, `5 CELSI
 MIP-1 uses one trust policy whose ID is `aa6abe33eb0c47b3fa520d0577ae5c8cbdad9d18ce86d58256df9135b2b70fdb`, equal to `SHA-256(UTF8("RELAY-MIP1-TRUST-1"))`. WORKSPACE_AUTHORITY issues workspace updates; CONTRACT_APPROVER may originate/activate contracts; source_rules name the role allowed for each evidence predicate; VERIFY may originate reductions, merges and results; TRANSPORT may forward but not originate evidence by that fact alone. Contract activation is the authorized origin's signature and explicit application action; approval_ids is reserved as an empty array in MIP-1.
 
 Predicate IDs and AI task IDs `0..1023` are workspace-defined and MUST be interpreted only with the contract/policy object identified by ID. `1024..65535` are reserved for a future central registry. Unknown predicates remain opaque evidence and cannot satisfy an expression.
+
+## 14. v1.0.1 clarifications (normative)
+
+These rules resolve ambiguities found by the first independent implementations. Where they differ from earlier text in this release, this section governs. Section numbers ISSUES-xxx refer to `ISSUES.md`.
+
+### 14.1 Records on the wire (EMB-001, IOS-012)
+
+Every signed object is transmitted as the outer transfer record `{0:object_id,1:bstr(COSE_Sign1)}`, both on Control (session control objects) and in Fabric frames (durable objects). The receiver recomputes `object_id` from the COSE payload and rejects a mismatch with INVALID_OBJECT. The exception is AUTH_RESPONSE field 2 `membership_credential`, which carries the bare untagged COSE_Sign1 bytes of the credential (not wrapped in a transfer record).
+
+### 14.2 Credit (EMB-002, IOS-001)
+
+`credit_bytes` is a cumulative, nondecreasing uint64 per session and direction: the total number of first-transmission payload bytes the receiver permits the sender to have sent in this session. A receiver SHOULD set it to `(distinct payload bytes accepted so far this session) + window`. The sender may transmit a first-time byte only while `first_time_bytes_sent + length <= credit_bytes`. Frames with the RETRANSMIT flag consume no credit. A status value lower than the last one seen is ignored, so duplicated, reordered or repeated Status notifications are harmless. Initial credit is zero. Counters restart at zero in every session; after reconnect, bytes sent from a resume offset are first-time bytes. A receiver SHOULD re-send its Status when it has not changed for 1 second while a transfer is stalled.
+
+### 14.3 CBOR limits and set-like arrays (IOS-002, IOS-008)
+
+The maximum nesting depth of any decoded CBOR item is 24. The PROSP expression depth limit (16) is counted in expression nodes and enforced separately. These arrays are set-like (sorted bytewise ascending by canonical encoding, no duplicates, else INVALID_OBJECT): `audience`, `entity_ids`, every `*_ids` or object-reference list, `*_node_ids`, `predicate_ids`, `profile_ids`, `source_rules`, `freshness_rules`, `coverage_rules`, `authorized_source_ids`, `gaps` (also non-overlapping), and the entry/request/resume/ack lists already stated as sorted. Expression child order, `versions`, `limits` and typed-value arrays are ordered and not set-like. Unknown keys in nested maps (scope, epoch, evaluation context, COSE_Key, selector, typed value) cause INVALID_OBJECT; the 0..127/128..255 rule applies only to envelope and payload maps (EMB-017).
+
+### 14.4 Trust state (EMB-012, IOS-007, EMB-003, IOS-005, IOS-006, EMB-009, IOS-004)
+
+- WORKSPACE_UPDATE `ENROLL` (0) and `ROTATE_KEY` (3) MUST carry `replacement_key` = the subject's COSE_Key; `subject_id` MUST equal `SHA-256` of its canonical encoding. A verifier learns a device's public key from an authenticated HELLO or from such an authority-signed update; it MUST NOT accept a durable object whose origin key is unknown as valid, but MUST retain it as incomplete with MISSING_DEPENDENCY (1202) and request the update named by its `authorization_context`, instead of rejecting it with 1102.
+- `authorization_context` of every Evidence Atom is the object ID of an authority-signed WORKSPACE_UPDATE whose `subject_id` equals the atom's `source_id`.
+- The current WORKSPACE_EPOCH value is the highest `policy_epoch` among valid authority-signed WORKSPACE_UPDATE objects the device holds (0 if none). A credential is valid when its `valid_from <= current WORKSPACE_EPOCH <= valid_until` (null = unbounded); a credential whose epoch kind is not WORKSPACE_EPOCH is not valid in MIP-1.
+- A subject's roles are those of its highest-`policy_epoch` update held (ENROLL or CHANGE_ROLES); a held valid REVOKE for the subject at an equal or higher policy epoch removes all roles. No historic role resolution is performed: admissibility uses the receiver's current state.
+- A source holds a role value `r` only if it holds every bit set in `r`.
+- AUTH_CHALLENGE `credential_id` is the object ID of the challenger's own ENROLL credential; verifiers only check that it is 32 bytes.
+- Unit IDs: `0..6` registered, `7..255` workspace-defined (compared by equality only), `256..65535` reserved; an atom carrying a reserved unit is inadmissible.
+
+### 14.5 Capability minimum (EMB-010)
+
+A HELLO or CAPABILITIES whose `optional_capabilities`/`coarse_capabilities` lacks any of registry bits 0, 1, 2 is rejected with INVALID_OBJECT, as in `capabilities.json`. Any other sub-MIP-1 limit, operator, profile or transport set is an incompatibility (error 1001) at negotiation.
+
+### 14.6 Audience and relays (IOS-010)
+
+An `audience` restricts which devices may apply or display an object, not which workspace members may carry it. An authenticated workspace member holding the TRANSPORT role MAY store, inventory and forward an audience-restricted object; a device not named in `audience` MUST NOT evaluate or display it. v1 provides no confidentiality (see KNOWN_LIMITATIONS).
+
+### 14.7 Discovery and ACK details (EMB-013, EMB-016, EMB-014)
+
+`capability_low16` in advertising service data is big-endian. A relay ACK sets `relay=true`, `destination_id=null` and `stored_epoch` to the device's current WORKSPACE_EPOCH value `{0:2,1:value,2:0}` (kind 2) unless it has a trusted UNIX_MS clock. A rejected durable object is answered by ACK status REJECTED followed by an ERROR carrying the error code and offending ID. A device with no durable time source SHOULD (not MUST) expire partial transfers by storage pressure, oldest first; the 24-hour rule applies where a durable clock exists.
+
+### 14.8 Contract acceptance (IOS-016, EMB-004)
+
+A MISSION_CONTRACT that violates any structural or semantic rule of spec/05 (unknown predicate without source_rule, bad blocker ID, NOT without closed-world coverage, more than 32 obligations, more than 128 nodes, depth over 16) is rejected at acceptance with INVALID_OBJECT (LIMIT_EXCEEDED, 1206, for a limit). An evaluator handed such a contract still returns INVALID.

@@ -49,10 +49,7 @@ public extension RelayNode {
     func createResult(contractID: Data, capsule: SignedObject? = nil, context: EvaluationContext? = nil) throws -> (SignedObject, Evaluation) {
         guard let c = loadContract(contractID), let e = evaluate(contractID: contractID, context: context) else { throw RelayError(.missingDependency, "contract not available") }
         let ctx = context ?? defaultContext(for: c)
-        func refs(_ ids: [Data]) throws -> CBOR { try ProofCapsule.refList(ids) }
-        let p: CBOR = .intMap([(0, .bytes(contractID)), (1, ctx.scope.cbor), (2, ctx.cbor), (3, .uint(UInt64(e.state.rawValue))), (4, .uint(UInt64(e.rootValue.rawValue))),
-                               (5, try refs(e.consultedEvidence)), (6, try refs(e.consultedCoverage)), (7, try refs(e.conflictingEvidence)),
-                               (8, capsule.map { .bytes($0.objectID) } ?? .null), (9, ctx.epoch.cbor)])
+        let p = try ResultPayload.make(contractID: contractID, context: ctx, evaluation: e, residualCapsuleID: capsule?.objectID)
         return (try create(.verificationResult, payload: p), e)
     }
 }

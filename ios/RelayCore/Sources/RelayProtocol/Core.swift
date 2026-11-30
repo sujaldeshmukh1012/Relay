@@ -200,6 +200,8 @@ public enum UnitID {
     public static let none: UInt16 = 0, boolean: UInt16 = 1, count: UInt16 = 2, millisecond: UInt16 = 3
     public static let meter: UInt16 = 4, celsiusX100: UInt16 = 5, percentX100: UInt16 = 6
     public static let maxKnown: UInt16 = 6
+    /// 7..255 workspace-defined (equality only); 256..65535 reserved (PROTOCOL_CONSTANTS 14.4)
+    public static let maxWorkspaceDefined: UInt16 = 255
 }
 
 /// Capability registry (registry/capabilities.csv): bit numbers.

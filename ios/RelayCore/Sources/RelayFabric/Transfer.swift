@@ -61,8 +61,6 @@ public final class OutboundTransfer {
     public let record: Data
     public var nextOffset: UInt32
     public var retransmitQueue: [Range<UInt32>] = []
-    /// Payload bytes for which credit was debited and not yet refunded.
-    public var debited = RangeSet()
     public var frameCount = 0
     public var retransmittedBytes = 0
     public var finalSent = false

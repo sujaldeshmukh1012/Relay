@@ -14,7 +14,7 @@
 - Firebase AI Logic, App Check, all inference, cloud sync, and QR are optional; local Wi-Fi and other extended transports are experimental. None contributes authoritative behavior unless converted to policy-admissible evidence.
 - Patentability and novelty are not claimed; prior-art and legal review remain outside the specification release.
 - The invitation/provisioning channel for authority keys and ENROLL credentials is not standardized in MIP-1 (QR/file are optional profiles; ESP32 may be provisioned at flash time). It does not affect BLE bytes, but teams must agree on a tool-side format for the first physical test.
-- Reduction, merge and invalidation vectors are logic-level examples; there is no byte-level PROOF_REDUCTION/PROOF_MERGE vector yet. Cross-platform agreement on those encodings is untested until three implementations exchange them.
+- Byte-level PROSP vectors (`prosp-bytes.json`, v1.0.1) cover one contract, its reductions, a merge and an invalidation; broader operator coverage is still logic-level only.
 - INVENTORY and OBJECT_REQUEST are bounded by the 3072-byte control-record limit (32 entries/page, 16 ids/request); larger working sets need many round trips on BLE.
 - ESP32 advertising uses a scan response for service data; platforms that do not perform active scanning see only the service UUID, and discovery still works.
 - BLE link-layer address privacy is a platform setting and is not specified by RELAY.

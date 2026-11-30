@@ -1,5 +1,6 @@
 #include "t_fixtures.h"
 
+static bool known_ac(void *u, const uint8_t id[32]) { (void)u; uint8_t ac[32]; memset(ac, 0xAC, 32); return !memcmp(id, ac, 32); }
 void pw_init(pwld *w, uint32_t rolesA) {
   memset(w, 0, sizeof *w); relay_random(w->ws, 32); relay_random(w->scope, 32);
   relay_random(w->ent[0], 32); relay_random(w->ent[1], 32); if (memcmp(w->ent[0], w->ent[1], 32) > 0) { uint8_t t[32]; memcpy(t, w->ent[0], 32); memcpy(w->ent[0], w->ent[1], 32); memcpy(w->ent[1], t, 32); }
@@ -26,7 +27,7 @@ int pw_eval(const pwld *w, const uint8_t *expr, size_t en, const tsr *sr, int ns
   relay_evalctx x; memset(&x, 0, sizeof x); memcpy(x.scope_id, w->scope, 32); x.ents = relay_cur_make(entsbuf, ew.len); x.nents = 2;
   x.epoch.kind = (uint8_t)ekind; x.epoch.value = evalue; x.conf = conf; x.policy_epoch = 1; memcpy(x.trust, RELAY_TRUST_POLICY_ID, 32);
   relay_member mem[5]; for (int i = 0; i < 4; i++) mem[i] = w->members[i];
-  relay_evset es = { at, (size_t)na, cv, (size_t)nc, iv, (size_t)ni, mem, 4, NULL, NULL };
+  relay_evset es = { at, (size_t)na, cv, (size_t)nc, iv, (size_t)ni, mem, 4, known_ac, NULL };
   relay_prosp_eval(&K, &x, &es, res); return 0;
 }
 
@@ -53,7 +54,7 @@ static int red_run(const pwld *w, int mode) {
   relay_w ew; relay_w_init(&ew, entsbuf, sizeof entsbuf); relay_w_arr(&ew, 2); relay_w_bstr(&ew, w->ent[0], 32); relay_w_bstr(&ew, w->ent[1], 32);
   memset(&x, 0, sizeof x); memcpy(x.scope_id, w->scope, 32); x.ents = relay_cur_make(entsbuf, ew.len); x.nents = 2; x.epoch.kind = 1; x.epoch.value = 20; x.conf = 0; x.policy_epoch = 1; memcpy(x.trust, RELAY_TRUST_POLICY_ID, 32);
   relay_member mem[4]; for (int i = 0; i < 4; i++) mem[i] = w->members[i];
-  relay_evset es = { at, 1, NULL, 0, NULL, 0, mem, 4, NULL, NULL };
+  relay_evset es = { at, 1, NULL, 0, NULL, 0, mem, 4, known_ac, NULL };
   uint8_t ids[2][32]; memcpy(ids[0], atom.oid, 32); relay_random(ids[1], 32);
   uint8_t rb[900]; memcpy(rb, f.result, f.rn);
   relay_reduction rd = { f.expr, f.en, (const uint8_t (*)[16])f.node0, 1, f.prior, rb, f.rn, (const uint8_t (*)[32])ids, 1 };

@@ -22,7 +22,7 @@ typedef struct relay_logdev {
                         sector boundaries and trim() returns the next sector boundary after erasing everything beyond it */
 } relay_logdev;
 
-enum { RELAY_OS_STORED = 0, RELAY_OS_QUEUED = 2, RELAY_OS_RELAY_ACKED = 5, RELAY_OS_DEST_ACKED = 7, RELAY_OS_EXPIRED = 8, RELAY_OS_QUARANTINED = 10 };
+enum { RELAY_OS_INCOMPLETE = 11 /* local: retained, origin key/dependency unknown, never forwarded or evaluated */, RELAY_OS_STORED = 0, RELAY_OS_QUEUED = 2, RELAY_OS_RELAY_ACKED = 5, RELAY_OS_DEST_ACKED = 7, RELAY_OS_EXPIRED = 8, RELAY_OS_QUARANTINED = 10 };
 typedef struct {
   uint8_t oid[32], origin[32]; uint16_t type; uint32_t size; uint8_t priority, state; uint64_t seq; uint32_t off; /* log offset of OBJ_DATA record */
   bool protected_;                                                  /* trust state, contracts, sole-copy evidence: never auto-evicted */

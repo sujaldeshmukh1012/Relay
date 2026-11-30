@@ -56,7 +56,7 @@ public struct SessionConfig {
 
     public init(identity: DeviceIdentity, role: SessionRole, trust: WorkspaceTrust, credential: Data, credentialObjectID: Data,
                 capabilities: CapabilitiesInfo, coarse: UInt64, temporaryID: Data = Data(repeating: 0, count: 16),
-                receiveWindow: Int = 256, idleTimeoutMs: UInt64 = 2000, handshakeTimeoutMs: UInt64 = 15000, maxFlowViolations: Int = 3,
+                receiveWindow: Int = 256, idleTimeoutMs: UInt64 = 1000, handshakeTimeoutMs: UInt64 = 15000, maxFlowViolations: Int = 3,
                 random: @escaping (Int) -> Data = { n in Data((0..<n).map { _ in UInt8.random(in: 0...255) }) },
                 nowMs: @escaping () -> UInt64 = { UInt64(Date().timeIntervalSince1970 * 1000) }) {
         self.identity = identity; self.role = role; self.trust = trust; self.credential = credential; self.credentialObjectID = credentialObjectID

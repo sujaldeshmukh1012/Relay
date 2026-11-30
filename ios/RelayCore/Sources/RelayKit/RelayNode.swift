@@ -106,13 +106,6 @@ public final class RelayNode: @unchecked Sendable {
         return DemoWorkspace(workspaceID: ws, authority: authority)
     }
 
-    public func setWorkspaceEpoch(_ e: UInt64) throws {
-        try lock.withLock {
-            guard var c = config, var t = trust else { return }
-            c.currentEpoch = e; t.currentEpoch = e
-            try store.setMeta("workspace", CBOREncoder.encode(c.cbor)); config = c; trust = t
-        }
-    }
 
     // MARK: key directory
 
@@ -191,11 +184,39 @@ public final class RelayNode: @unchecked Sendable {
     /// workspace trust -> role authorisation -> dependency state -> transactional commit. The caller ACKs only after return.
     public func accept(record: Data, expectedObjectID: Data? = nil, source: AcceptSource) throws -> AcceptOutcome {
         try lock.withLock {
-            let obj = try SignedObject.parse(transferRecord: record, keyResolver: keyResolver)
+            let obj: SignedObject
+            do { obj = try SignedObject.parse(transferRecord: record, keyResolver: keyResolver) }
+            catch let e as RelayError where e.code == .unauthorizedSource && e.detail.contains("unknown signer key") {
+                return try retainUnverified(record, expectedObjectID: expectedObjectID)
+            }
             if let e = expectedObjectID, e != obj.objectID { throw RelayError(.invalidObject, "object id differs from transfer's declared id") }
             return try ingest(obj, source: source, trustedLocalOrigin: false)
         }
     }
+
+    /// 14.4: unknown origin key => retain as incomplete with MISSING_DEPENDENCY and request the update named by
+    /// `authorization_context` (Evidence Atoms only; for any other type the object is refused with 1202).
+    private func retainUnverified(_ record: Data, expectedObjectID: Data?) throws -> AcceptOutcome {
+        guard let t = trust else { throw RelayError(.untrustedWorkspace, "no workspace configured") }
+        let outer = try CBORDecoder.decode(record)
+        guard let id = outer[0]?.bytesValue, let coseBytes = outer[1]?.bytesValue else { throw RelayError(.invalidObject, "transfer record shape") }
+        let cose = try COSE.parse(coseBytes)
+        guard Hash.sha256(cose.payload) == id, expectedObjectID == nil || expectedObjectID == id else { throw RelayError(.invalidObject, "object id mismatch") }
+        let env = try Envelope.parse(try CBORDecoder.decode(cose.payload))
+        guard env.originDeviceID == cose.kid, env.workspaceID == t.workspaceID else { throw RelayError(.untrustedWorkspace, "workspace/kid mismatch") }
+        guard env.type == .evidenceAtom else { throw RelayError(.missingDependency, "origin key unknown; no authorization_context to request") }
+        try PayloadSchema.validate(type: env.messageType, payload: env.payload)
+        guard let ctxID = env.payload[11]?.bytesValue else { throw RelayError(.invalidObject, "authorization_context") }
+        if store.contains(ctxID) { throw RelayError(.unauthorizedSource, "authorization_context held but origin key still unknown") }
+        if store.contains(id) { return .duplicate(objectID: id, type: env.messageType) }
+        let deps = (env.payload[10]?.arrayValue?.compactMap { $0.bytesValue } ?? []) + [ctxID]
+        try store.commitUnverified(objectID: id, type: env.messageType, origin: env.originDeviceID, workspace: env.workspaceID, sequence: env.sequence, record: record,
+                                   expires: env.expires, audience: env.audience, dependencies: deps, nowMs: nowMs())
+        return .stored(objectID: id, type: env.messageType, missingDependencies: [ctxID], appliedAsDestination: false)
+    }
+
+    /// True when this device is allowed to apply/display the object (PROTOCOL_CONSTANTS 14.6).
+    public func isAddressedToMe(_ o: SignedObject) -> Bool { o.origin == deviceID || (o.envelope.audience?.contains(deviceID) ?? true) }
 
     private func ingest(_ obj: SignedObject, source: AcceptSource, trustedLocalOrigin: Bool) throws -> AcceptOutcome {
         guard let t = trust else { throw RelayError(.untrustedWorkspace, "no workspace configured") }
@@ -225,18 +246,25 @@ public final class RelayNode: @unchecked Sendable {
             let a = try EvidenceAtom(object: obj)
             guard t.isActive(origin) || t.isAuthority(origin) else { throw RelayError(.unauthorizedSource, "evidence origin is not an active member") }
             guard a.sourceID == origin else { throw RelayError(.unauthorizedSource, "source_id != origin") }
-            deps = a.dependencies
+            if let ctxInfo = store.info(id: a.authorizationContext) {
+                // authorization_context must be an authority-signed WORKSPACE_UPDATE whose subject_id is the atom's source
+                guard ctxInfo.type == MessageType.workspaceUpdate.rawValue, let ctxObj = object(a.authorizationContext),
+                      let u = try? WorkspaceUpdatePayload(payload: ctxObj.payload), u.subjectID == a.sourceID else { throw RelayError(.unauthorizedSource, "authorization_context is not an update for the source") }
+            }
+            deps = a.dependencies + [a.authorizationContext]
         case .coverageAttestation:
             let c = try CoverageAttestation(object: obj)
             guard t.isActive(origin) else { throw RelayError(.unauthorizedSource, "coverage origin is not an active member") }
             guard c.sourceID == origin else { throw RelayError(.unauthorizedSource, "source_id != origin") }
         case .invalidation:
-            _ = try InvalidationRecord(object: obj)
+            let inv = try InvalidationRecord(object: obj)
+            for tgt in inv.affected { if let i = store.info(id: tgt), i.type != MessageType.evidenceAtom.rawValue, i.type != MessageType.coverageAttestation.rawValue {
+                throw RelayError(.invalidObject, "INVALIDATION may only target Evidence Atoms or Coverage Attestations") } }
             guard t.isActive(origin) || t.isAuthority(origin) else { throw RelayError(.unauthorizedSource, "invalidation origin not a member") }
         case .proofCapsule:
             try need(Roles.verify, "capsule origin lacks VERIFY")
             let cap = try ProofCapsule(object: obj)
-            deps = [cap.contractID] + cap.evidenceIDs + cap.coverageIDs + cap.parentCapsuleIDs + cap.requiredDependencies
+            deps = [cap.contractID] + cap.evidenceIDs + cap.coverageIDs + cap.parentCapsuleIDs + cap.requiredDependencies + cap.invalidationIDs
         case .proofReduction:
             try need(Roles.verify, "reduction origin lacks VERIFY")
             let p = obj.payload
@@ -273,18 +301,22 @@ public final class RelayNode: @unchecked Sendable {
 
     private func learnKeysFromUpdates() { if let t = trust { for (id, k) in t.knownKeys { knownPeerKeys[id] = k } } }
 
-    /// Objects whose dependencies are now all present become complete (and a reduction gets its independent check).
+    /// Objects whose dependencies are now all present become complete. Unverified (unknown-origin) atoms are verified now that the
+    /// authorizing update is held, and a reduction gets its independent recomputation.
     private func completeDependents(of id: Data) {
         for d in store.dependents(of: id) {
-            guard let info = store.info(id: d), info.status == .incomplete else { continue }
-            if store.dependencies(of: d).allSatisfy({ store.contains($0) }) {
-                if info.type == MessageType.proofReduction.rawValue, let rec = store.record(for: d), let t = trust,
-                   let o = try? SignedObject.parse(transferRecord: rec, keyResolver: keyResolver) {
-                    if (try? verifyStoredReduction(o, trust: t)) == nil { store.setStatus(d, .quarantined); store.audit("reduction", "quarantine \(d.hex.prefix(8)): recomputation failed", nowMs: nowMs()); continue }
-                }
-                store.setStatus(d, .complete)
-                completeDependents(of: d)
+            guard let info = store.info(id: d), info.status == .incomplete, store.dependencies(of: d).allSatisfy({ store.contains($0) }), let rec = store.record(for: d), let t = trust else { continue }
+            func quarantine(_ why: String) { store.setStatus(d, .quarantined); store.audit("incomplete", "quarantine \(d.hex.prefix(8)): \(why)", nowMs: nowMs()) }
+            let o: SignedObject
+            do { o = try SignedObject.parse(transferRecord: rec, keyResolver: keyResolver) } catch let e as RelayError { if e.detail.contains("unknown signer key") { continue }; quarantine("\(e)"); continue } catch { continue }
+            if o.type == .evidenceAtom {
+                guard let a = try? EvidenceAtom(object: o), a.sourceID == o.origin, t.isActive(o.origin),
+                      let ctx = object(a.authorizationContext), let u = try? WorkspaceUpdatePayload(payload: ctx.payload), u.subjectID == a.sourceID else { quarantine("evidence authorization failed"); continue }
+                do { try store.registerSequence(o) } catch { quarantine("\(error)"); continue }
             }
+            if o.type == .proofReduction, (try? verifyStoredReduction(o, trust: t)) == nil { quarantine("recomputation failed"); continue }
+            store.setStatus(d, .complete)
+            completeDependents(of: d)
         }
     }
 
@@ -298,11 +330,11 @@ public final class RelayNode: @unchecked Sendable {
         store.record(for: id).flatMap { try? SignedObject.parse(transferRecord: $0, keyResolver: keyResolver) }
     }
     public func objects(ofType t: MessageType) -> [SignedObject] {
-        store.records(ofType: t.rawValue).compactMap { try? SignedObject.parse(transferRecord: $0, keyResolver: keyResolver) }
+        store.records(ofType: t.rawValue).compactMap { try? SignedObject.parse(transferRecord: $0, keyResolver: keyResolver) }.filter(isAddressedToMe)
     }
     public func allObjectMap() -> [Data: SignedObject] {
         var m: [Data: SignedObject] = [:]
-        for i in store.infos() { if let o = object(i.id) { m[i.id] = o } }
+        for i in store.infos() { if let o = object(i.id), isAddressedToMe(o) { m[i.id] = o } }
         return m
     }
 
@@ -337,14 +369,15 @@ public final class RelayNode: @unchecked Sendable {
         let repl = Reduction.reducibleNodes(of: parent.residual, using: e)
         guard !repl.isEmpty else { throw RelayError(.invalidReduction, "nothing reducible") }
         let result = try Reduction.apply(to: parent.residual, replacing: repl)
-        let invIDs = e.activeInvalidations
+        let all = allObjectMap()
+        let newEv = Array(Set(e.consultedEvidence).subtracting(parent.evidenceIDs)), newCov = Array(Set(e.consultedCoverage).subtracting(parent.coverageIDs))
+        let newInv = Array(Set(e.activeInvalidations).subtracting(parent.invalidationIDs))
         let rp = try Reduction.payload(parentCapsuleID: parent.objectID, contract: c, context: parent.context, prior: parent.residual, result: result,
-                                       reduced: Array(repl.keys), evidence: e.consultedEvidence,
-                                       coverage: e.consultedCoverage, invalidations: invIDs)
+                                       reduced: Array(repl.keys), evidence: newEv, coverage: newCov, invalidations: newInv)
         let red = try create(.proofReduction, payload: rp)
-        // Resulting capsule = parent residual after reduction, carrying the evidence used.
-        var ev = e; ev.residual = result
-        let cap = try create(.proofCapsule, payload: try ProofCapsule.payload(contract: c, evaluation: ev, context: parent.context, parents: [parent.objectID]))
+        let evObjs = e.consultedEvidence.compactMap { all[$0] }
+        let cap = try create(.proofCapsule, payload: try Reduction.capsulePayload(parent: parent, contract: c, result: result, reduced: repl, evidence: evObjs,
+                                                                                   coverage: e.consultedCoverage, invalidations: e.activeInvalidations))
         return (red, cap, e)
     }
 
@@ -382,13 +415,8 @@ public final class NodeRepository: SessionRepository {
     private unowned let node: RelayNode
     public init(node: RelayNode) { self.node = node }
 
-    public func inventory(for peer: PeerContext) throws -> [InventoryEntry] {
-        let epoch = node.trust?.currentEpoch
-        return node.store.inventory(nowEpoch: epoch).filter { e in
-            guard let aud = node.store.info(id: e.id)?.audience else { return true }
-            return aud.contains(peer.deviceID) // RESTRICTED_AUDIENCE: only to named audience (ISSUES IOS-010)
-        }
-    }
+    /// 14.6: audience restricts who may apply/display, not who may carry; every authenticated workspace member may be offered the object.
+    public func inventory(for peer: PeerContext) throws -> [InventoryEntry] { node.store.inventory(nowEpoch: node.trust?.currentEpoch) }
     public func record(for id: Data) throws -> Data? { node.store.record(for: id) }
     public func contains(_ id: Data) -> Bool { node.store.contains(id) }
     public func accept(record: Data, expectedObjectID: Data, from peer: PeerContext) throws -> AcceptOutcome {

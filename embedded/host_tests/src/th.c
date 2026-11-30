@@ -17,15 +17,23 @@ void hexs(const uint8_t *p, size_t n, char *o) { for (size_t i = 0; i < n; i++) 
 
 void tkey_gen(tkey *k) { relay_p256_keygen(k->priv, k->x, k->y); relay_device_id_from_key(k->x, k->y, k->id); }
 void tworld_init(tworld *w) { tkey_gen(&w->auth); relay_random(w->ws, 32); w->auth_cose_n = relay_cose_key_encode(w->auth.x, w->auth.y, w->auth_cose, sizeof w->auth_cose); }
-int tcred(const tworld *w, const uint8_t subj[32], uint32_t roles, uint64_t pe, uint64_t from, int has_until, uint64_t until, uint8_t *out, size_t cap, size_t *n) {
-  uint8_t pay[256], obj[600]; relay_w p; relay_w_init(&p, pay, sizeof pay); relay_epoch vf = { RELAY_EPOCH_WORKSPACE, from, 0 }, vu = { RELAY_EPOCH_WORKSPACE, until, 0 };
-  relay_w_map(&p, 8); relay_w_uint(&p, 0); relay_w_uint(&p, 0); relay_w_uint(&p, 1); relay_w_uint(&p, pe); relay_w_uint(&p, 2); relay_w_bstr(&p, subj, 32);
+uint8_t g_authctx[32];
+static int tupd_full(const tworld *w, int type, const uint8_t subj[32], const uint8_t *kx, const uint8_t *ky, uint32_t roles, uint64_t pe, uint64_t from, int has_until, uint64_t until, uint8_t *out, size_t cap, size_t *n) {
+  uint8_t pay[300], obj[700]; relay_w p; relay_w_init(&p, pay, sizeof pay); relay_epoch vf = { RELAY_EPOCH_WORKSPACE, from, 0 }, vu = { RELAY_EPOCH_WORKSPACE, until, 0 };
+  relay_w_map(&p, 8); relay_w_uint(&p, 0); relay_w_uint(&p, (uint64_t)type); relay_w_uint(&p, 1); relay_w_uint(&p, pe); relay_w_uint(&p, 2); relay_w_bstr(&p, subj, 32);
   relay_w_uint(&p, 3); relay_w_uint(&p, roles); relay_w_uint(&p, 4); relay_w_epoch(&p, &vf); relay_w_uint(&p, 5); if (has_until) relay_w_epoch(&p, &vu); else relay_w_null(&p);
-  relay_w_uint(&p, 6); relay_w_null(&p); relay_w_uint(&p, 7); relay_w_uint(&p, 0);
+  relay_w_uint(&p, 6); if (kx) { uint8_t kb[80]; size_t kn = relay_cose_key_encode(kx, ky, kb, sizeof kb); relay_w_raw(&p, kb, kn); } else relay_w_null(&p);
+  relay_w_uint(&p, 7); relay_w_uint(&p, 0);
   static uint64_t seq = 1; size_t on;
   relay_envspec s = { RELAY_MT_WORKSPACE_UPDATE, w->ws, w->auth.id, seq++, NULL, 0, NULL, NULL, pay, p.len };
   if (relay_env_build(&s, obj, sizeof obj, &on)) return -1;
   return relay_cose_sign(w->auth.priv, w->auth.id, obj, on, out, cap, n);
+}
+int tcred(const tworld *w, const uint8_t sx[32], const uint8_t sy[32], uint32_t roles, uint64_t pe, uint64_t from, int hu, uint64_t until, uint8_t *out, size_t cap, size_t *n) {
+  uint8_t id[32]; relay_device_id_from_key(sx, sy, id); return tupd_full(w, 0, id, sx, sy, roles, pe, from, hu, until, out, cap, n);
+}
+int tupd(const tworld *w, int type, const uint8_t subj[32], const uint8_t *kx, const uint8_t *ky, uint32_t roles, uint64_t pe, uint8_t *out, size_t cap, size_t *n) {
+  return tupd_full(w, type, subj, kx, ky, roles, pe, 0, 0, 0, out, cap, n);
 }
 int tnode_open(tnode *t, tworld *w, const char *name, bool provision, uint32_t roles, uint32_t cap) {
   memset(t, 0, sizeof *t); snprintf(t->path, sizeof t->path, "/private/tmp/claude-501/relay_host_%d_%s.log", (int)getpid(), name);
@@ -34,7 +42,7 @@ int tnode_open(tnode *t, tworld *w, const char *name, bool provision, uint32_t r
   int rc = relay_node_init(&t->node, &d, true, 1); if (rc) return rc;
   if (provision) {
     uint8_t cred[600]; size_t cn;
-    if (tcred(w, t->node.id.id, roles, 1, 0, 0, 0, cred, sizeof cred, &cn)) return -2;
+    if (tcred(w, t->node.id.x, t->node.id.y, roles, 1, 0, 0, 0, cred, sizeof cred, &cn)) return -2;
     rc = relay_node_provision(&t->node, w->ws, w->auth_cose, w->auth_cose_n, cred, cn, 1, 5); if (rc) return rc;
   }
   return 0;
@@ -92,12 +100,12 @@ int tb_atom(tobj *o, const uint8_t ws[32], const uint8_t ent[32], uint32_t pred,
   uint8_t pay[900], tvb[40]; relay_w w; relay_w_init(&w, pay, sizeof pay); relay_epoch ep = { (uint8_t)ek, ev, eu };
   relay_w t; relay_w_init(&t, tvb, sizeof tvb); relay_w_arr(&t, 2); relay_w_uint(&t, vt);
   switch (vt) { case 0: relay_w_bool(&t, v != 0); break; case 1: relay_w_int(&t, v); break; case 2: relay_w_arr(&t, 2); relay_w_int(&t, v); relay_w_int(&t, vexp); break; }
-  uint8_t zero[32] = {0};
+  uint8_t zero[32] = {0}; if (!g_authctx[0]) memset(g_authctx, 0xAC, 32);
   relay_w_map(&w, 12); relay_w_uint(&w, 0); relay_w_bstr(&w, ent, 32); relay_w_uint(&w, 1); relay_w_uint(&w, pred); relay_w_uint(&w, 2); relay_w_raw(&w, tvb, t.len);
   relay_w_uint(&w, 3); relay_w_uint(&w, unit); relay_w_uint(&w, 4); relay_w_bstr(&w, src, 32); relay_w_uint(&w, 5); relay_w_uint(&w, seq);
   relay_w_uint(&w, 6); relay_w_epoch(&w, &ep); relay_w_uint(&w, 7); relay_w_null(&w); relay_w_uint(&w, 8); relay_w_uint(&w, conf);
   relay_w_uint(&w, 9); relay_w_bstr(&w, zero, 32); relay_w_uint(&w, 10); relay_w_arr(&w, nd); for (int i = 0; i < nd; i++) relay_w_bstr(&w, deps[i], 32);
-  relay_w_uint(&w, 11); relay_w_bstr(&w, zero, 32);
+  relay_w_uint(&w, 11); relay_w_bstr(&w, g_authctx, 32);
   return finish(o, RELAY_MT_EVIDENCE_ATOM, ws, origin, pay, w.len);
 }
 int tb_cov(tobj *o, const uint8_t ws[32], const uint8_t src[32], const uint8_t scope[32], const uint8_t (*ents)[32], int ne, int ek, uint64_t es, uint64_t ee, int ngaps) {

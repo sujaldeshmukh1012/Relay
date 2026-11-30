@@ -85,7 +85,7 @@ int relay_status_decode(const uint8_t *b, size_t n, relay_status *s) {
   relay_cur c = relay_cur_make(b, n); size_t m, k; uint64_t u; const uint8_t *p; size_t pn; memset(s, 0, sizeof *s);
   if (!rc_map(&c, &m) || m != 4) return RELAY_E_INVALID_OBJECT;
   if (!rc_uint(&c, &u) || u != 0 || !rc_uint(&c, &u) || u > 0xFFFFFFFFu) return RELAY_E_INVALID_OBJECT; s->session_id = (uint32_t)u;
-  if (!rc_uint(&c, &u) || u != 1 || !rc_uint(&c, &u) || u > 0xFFFFFFFFu) return RELAY_E_INVALID_OBJECT; s->credit = (uint32_t)u;
+  if (!rc_uint(&c, &u) || u != 1 || !rc_uint(&c, &u)) return RELAY_E_INVALID_OBJECT; s->credit = u;
   if (!rc_uint(&c, &u) || u != 2 || !rc_uint(&c, &u) || u > 255) return RELAY_E_INVALID_OBJECT; s->max_concurrent = (uint32_t)u;
   if (!rc_uint(&c, &u) || u != 3 || !rc_arr(&c, &k) || k > 32) return RELAY_E_INVALID_OBJECT;
   for (size_t i = 0; i < k; i++) {
@@ -166,11 +166,11 @@ size_t relay_xfer_tx_next(relay_xfer_tx *x, uint8_t *out, size_t cap) {
   uint32_t len = x->total - x->next < x->frag ? x->total - x->next : x->frag;
   /* bytes below the high-water mark were already paid for with credit (the receiver consumes credit only for NEW bytes) */
   bool paid = x->retransmit && x->next + len <= x->hi;
-  if (!paid && len > x->credit) return 0;                              /* never send new payload without credit */
+  if (!paid && x->first_sent + len > x->credit_limit) return 0;       /* first-time bytes only while first_sent+len <= credit_bytes (cumulative) */
   relay_frame f; f.flags = (uint8_t)((x->next == 0 ? RELAY_FF_FIRST : 0) | (x->next + len == x->total ? RELAY_FF_FINAL : 0) | (x->retransmit ? RELAY_FF_RETRANSMIT : 0));
   f.session_id = x->session_id; memcpy(f.tid, x->tid, 16); memcpy(f.oid, x->oid, 32); f.total = x->total; f.offset = x->next; f.length = (uint16_t)len; f.payload = x->rec + x->next;
   size_t n = relay_frame_encode(&f, out, cap); if (!n) return 0;
-  if (!paid) x->credit -= len;
+  if (!paid) x->first_sent += len;
   x->next += len; if (x->next > x->hi) { x->hi = x->next; x->retransmit = false; }
   if (x->next >= x->total) x->active = false;
   return n;

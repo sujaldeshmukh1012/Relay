@@ -65,6 +65,7 @@ static int on_hello(relay_session *s, const relay_signed *g) {
   for (size_t i = 0; i < n; i++) { size_t m; uint64_t a, b, c; rc_arr(&f, &m); rc_uint(&f, &a); rc_uint(&f, &b); rc_uint(&f, &c); if (a == 1 && b <= 0 && c >= 0) ok = true; }
   if (!ok) return RELAY_E_UNSUPPORTED_PROTOCOL;
   rc_map_find(&g->env.payload, 3, &f); rc_uint(&f, &caps); rc_map_find(&g->env.payload, 4, &f); rc_uint(&f, &frag);
+  if ((caps & 7u) != 7u) return RELAY_E_INVALID_OBJECT;                              /* s14.5: registry bits 0,1,2 are mandatory */
   rc_map_find(&g->env.payload, 1, &f); rc_bstr(&f, &p, &pn); memcpy(s->peer_nonce, p, 32);
   if (g->obj_n > RELAY_HELLO_MAX) return RELAY_E_LIMIT_EXCEEDED;
   memcpy(s->peer_id, g->env.origin, 32); memcpy(s->px, g->x, 32); memcpy(s->py, g->y, 32);
@@ -144,7 +145,8 @@ static int on_auth_response(relay_session *s, const relay_signed *g) {
   rc_map_find(&g->env.payload, 2, &f); rc_bstr(&f, &p, &pn);
   uint32_t roles = 0; uint8_t coid[32];
   int rc = relay_node_check_credential(s->node, p, pn, s->peer_id, s->ws, pe, &roles, coid); if (rc) return rc == RELAY_E_UNTRUSTED_WORKSPACE ? rc : RELAY_E_AUTHENTICATION_FAILED;
-  if ((rc = relay_trust_add_member(s->node, s->peer_id, s->px, s->py, roles)) != 0) return rc;
+  if ((rc = relay_node_store_cose(s->node, p, pn)) != 0) return rc;       /* hold the peer's ENROLL; learns key/roles/epoch (s14.4) */
+  if (relay_node_roles(s->node, s->peer_id) == 0) return RELAY_E_AUTHENTICATION_FAILED;
   s->peer_roles = roles; s->peer_policy_epoch = pe; s->peer_proven = true;
   if (!s->initiator) { authorized(s); return send_caps(s); }
   return 0;
@@ -174,7 +176,8 @@ static int on_caps(relay_session *s, const relay_signed *g) {
   return 0;
 }
 static int send_inventory(relay_session *s) {
-  const relay_obj_info *list[RELAY_STORE_MAX_OBJECTS]; size_t n = relay_store_list(&s->node->store, list, RELAY_STORE_MAX_OBJECTS);
+  const relay_obj_info *all[RELAY_STORE_MAX_OBJECTS], *list[RELAY_STORE_MAX_OBJECTS]; size_t na = relay_store_list(&s->node->store, all, RELAY_STORE_MAX_OBJECTS), n = 0;
+  for (size_t i = 0; i < na; i++) if (all[i]->state != RELAY_OS_INCOMPLETE && all[i]->state != RELAY_OS_QUARANTINED && all[i]->state != RELAY_OS_EXPIRED) list[n++] = all[i];   /* never offer unverified/rejected objects */
   size_t pos = 0; uint32_t page = 0;
   do {
     size_t cnt = n - pos < RELAY_INVENTORY_PAGE ? n - pos : RELAY_INVENTORY_PAGE; relay_w w; relay_w_init(&w, s->sa, sizeof s->sa);
@@ -208,17 +211,19 @@ static int on_inventory(relay_session *s, const relay_signed *g) {
 
 /* ------------------------------ requests / transfer ------------------------------ */
 static const relay_peer_entry *peer_entry(const relay_session *s, const uint8_t id[32]) { for (int i = 0; i < s->n_peer_inv; i++) if (!memcmp(s->peer_inv[i].id, id, 32)) return &s->peer_inv[i]; return NULL; }
-static int send_status(relay_session *s, uint32_t credit, bool with_ack) {
-  relay_status st; memset(&st, 0, sizeof st); st.session_id = s->session_id; st.credit = credit; st.max_concurrent = 1;
+static int send_status(relay_session *s, bool with_ack) {
+  relay_status st; memset(&st, 0, sizeof st); st.session_id = s->session_id; st.credit = s->rx_granted; st.max_concurrent = 1;   /* cumulative */
   if (with_ack && s->rx.active) { st.nacks = 1; relay_xfer_rx_sack(&s->rx, &st.acks[0]); }
   size_t n; int rc = relay_status_encode(&st, s->sa, sizeof s->sa, &n); if (rc) return rc;
   return s->io.status ? s->io.status(s->io.u, s->sa, n) : 0;
 }
 /* prepare to receive request[req_pos]: resume from durable partial bytes, grant credit */
+static void settle_rx(relay_session *s) { if (s->rx_mark_valid) { s->rx_acc += s->rx_mark - s->rx.credit; s->rx_mark = s->rx.credit; } }
 static int begin_receive(relay_session *s) {
   const uint8_t *oid = s->req[s->req_pos]; const relay_peer_entry *pe = peer_entry(s, oid); if (!pe) return RELAY_E_INVALID_OBJECT;
   uint8_t tid[16]; relay_transfer_id(oid, s->peer_id, s->session_id, tid);
   uint32_t have = relay_store_partial_offset(&s->node->store, oid), tot = 0; uint8_t t2[16]; uint32_t n = 0;
+  settle_rx(s);                                       /* distinct payload bytes accepted so far this session */
   relay_xfer_rx_init(&s->rx, s->eff.max_object_record, NULL, NULL);
   extern int relay_session_persist_cb(void *u, const uint8_t tid[16], const uint8_t oid[32], uint32_t total, uint32_t off, const uint8_t *d, size_t n);
   s->rx.persist = relay_session_persist_cb; s->rx.pu = s;
@@ -226,8 +231,10 @@ static int begin_receive(relay_session *s) {
     relay_xfer_rx_resume(&s->rx, s->session_id, tid, oid, pe->size, s->rx.buf, n); have = n;
   } else { have = 0; relay_xfer_rx_resume(&s->rx, s->session_id, tid, oid, pe->size, s->rx.buf, 0); }
   s->rx.active = true;
-  relay_xfer_rx_grant(&s->rx, pe->size - have);
-  return send_status(s, pe->size - have, have > 0);
+  uint64_t want = s->rx_acc + (pe->size - have);        /* credit_bytes = accepted + window, nondecreasing */
+  if (want > s->rx_granted) s->rx_granted = want;
+  relay_xfer_rx_grant(&s->rx, (uint32_t)(s->rx_granted - s->rx_acc)); s->rx_mark = s->rx.credit; s->rx_mark_valid = true;
+  return send_status(s, have > 0);
 }
 int relay_session_persist_cb(void *u, const uint8_t tid[16], const uint8_t oid[32], uint32_t total, uint32_t off, const uint8_t *d, size_t n) {
   relay_session *s = u; int rc = relay_store_partial_put(&s->node->store, tid, oid, total, off, d, n); return rc == RELAY_L_DUPLICATE ? 0 : rc;
@@ -268,7 +275,7 @@ static int serve_next(relay_session *s) {
     if (relay_store_read(&s->node->store, oid, s->txbuf, sizeof s->txbuf, &n) != 0) { s->serve_pos++; continue; }
     s->txbuf_n = n; memcpy(s->sent_oid, oid, 32);
     relay_xfer_tx_begin(&s->tx, s->session_id, s->node->id.id, oid, s->txbuf, (uint32_t)n, s->eff.max_frag, s->serve_resume[s->serve_pos]);
-    s->tx.credit = 0; s->awaiting_ack = true; s->serving = true; return 0;
+    s->tx.first_sent = s->tx_first_sent; s->tx.credit_limit = s->tx_limit; s->awaiting_ack = true; s->serving = true; return 0;
   }
   s->serving = false; return 0;
 }
@@ -291,12 +298,13 @@ int relay_session_poll(relay_session *s) {
   while (s->serving && s->tx.active) { size_t n = relay_xfer_tx_next(&s->tx, s->frame, sizeof s->frame); if (!n) break; if (s->io.data) s->io.data(s->io.u, s->frame, n); sent++; }
   return sent;
 }
-int relay_session_tick(relay_session *s) { if (s->state == RELAY_SS_TRANSFERRING && s->rx.active) return send_status(s, 0, true); return 0; }
+int relay_session_tick(relay_session *s) { if (s->state == RELAY_SS_TRANSFERRING && s->rx.active) return send_status(s, true); return 0; }
 int relay_session_on_status(relay_session *s, const uint8_t *v, size_t n) {
   relay_status st; int rc = relay_status_decode(v, n, &st); if (rc) return fail(s, rc, NULL);
   if (st.session_id != s->session_id) return fail(s, RELAY_E_FLOW_CONTROL_VIOLATION, NULL);
   if (!s->serving) return 0;
-  uint64_t c = (uint64_t)s->tx.credit + st.credit; s->tx.credit = c > 0xFFFFFFFFu ? 0xFFFFFFFFu : (uint32_t)c;
+  if (st.credit > s->tx_limit) s->tx_limit = st.credit;     /* cumulative: lower/duplicate values are ignored */
+  s->tx.credit_limit = s->tx_limit;
   if (st.nacks && !memcmp(st.acks[0].tid, s->tx.tid, 16) && st.acks[0].nmissing) {   /* selective repeat: rewind to first missing range */
     s->tx.next = st.acks[0].miss[0][0]; s->tx.retransmit = true; s->tx.active = true; }
   relay_session_poll(s); return 0;
@@ -312,6 +320,7 @@ static int send_ack(relay_session *s, const uint8_t oid[32], uint8_t status) {
 }
 static int finish_receive(relay_session *s) {
   uint8_t oid[32]; bool dup; memcpy(oid, s->rx.oid, 32);
+  settle_rx(s);
   int rc = relay_node_accept(s->node, s->rx.buf, s->rx.total, oid, NULL, &dup);
   relay_xfer_rx_abort(&s->rx);
   if (rc == 0) {                                        /* committed (or idempotent duplicate): only now ACK */
@@ -319,6 +328,9 @@ static int finish_receive(relay_session *s) {
     s->stored_count++; if (s->io.event) s->io.event(s->io.u, 1, 0);
     rc = send_ack(s, oid, RELAY_ACK_DURABLY_STORED);
   } else if (rc == RELAY_L_FAULT) { return rc; }       /* storage fault: no ACK */
+  else if (rc == RELAY_E_MISSING_DEPENDENCY) {          /* retained incomplete (origin key/update unknown): not a durable-valid ACK */
+    relay_store_partial_clear(&s->node->store, oid); send_ack(s, oid, RELAY_ACK_RECEIVED); rc = 0;
+  }
   else {
     relay_store_partial_clear(&s->node->store, oid); s->rejected_count++;
     send_ack(s, oid, RELAY_ACK_REJECTED);
@@ -335,16 +347,16 @@ int relay_session_on_data(relay_session *s, const uint8_t *b, size_t n) {
   if (s->state != RELAY_SS_TRANSFERRING) return fail(s, RELAY_E_FLOW_CONTROL_VIOLATION, NULL);
   relay_frame f; int rc = relay_frame_decode(b, n, s->eff.max_object_record, &f);
   if (rc == RELAY_E_OBJECT_TOO_LARGE) { return fail(s, rc, NULL); }
-  if (rc) { send_status(s, 0, true); return rc; }               /* corrupt frame: discard, ask again via selective ACK */
+  if (rc) { send_status(s, true); return rc; }               /* corrupt frame: discard, ask again via selective ACK */
   uint8_t tid[16]; relay_transfer_id(f.oid, s->peer_id, s->session_id, tid);
-  if (f.session_id != s->session_id || memcmp(tid, f.tid, 16)) { send_status(s, 0, true); return RELAY_E_FRAGMENT_INTEGRITY_FAILED; }
+  if (f.session_id != s->session_id || memcmp(tid, f.tid, 16)) { send_status(s, true); return RELAY_E_FRAGMENT_INTEGRITY_FAILED; }
   if (relay_store_find(&s->node->store, f.oid)) return 0;        /* stale/duplicate frame of an object already durable: idempotent */
   if (s->req_pos >= s->nreq || memcmp(f.oid, s->req[s->req_pos], 32)) return fail(s, RELAY_E_FLOW_CONTROL_VIOLATION, f.oid);  /* unrequested */
   rc = relay_xfer_rx_frame(&s->rx, &f);
   if (rc == 1) return finish_receive(s);
-  if (rc == 0) { relay_sack sk; relay_xfer_rx_sack(&s->rx, &sk); if (sk.nmissing) send_status(s, 0, true); return 0; }   /* gap: advertise selective ACK */
+  if (rc == 0) { relay_sack sk; relay_xfer_rx_sack(&s->rx, &sk); if (sk.nmissing) send_status(s, true); return 0; }   /* gap: advertise selective ACK */
   if (rc == RELAY_E_FLOW_CONTROL_VIOLATION) { if (++s->violations >= 3) return fail(s, rc, f.oid); return rc; }  /* stop transfer; repeated closes */
-  if (rc == RELAY_E_FRAGMENT_INTEGRITY_FAILED) { relay_store_partial_clear(&s->node->store, f.oid); begin_receive(s); return rc; }
+  if (rc == RELAY_E_FRAGMENT_INTEGRITY_FAILED) { settle_rx(s); relay_store_partial_clear(&s->node->store, f.oid); begin_receive(s); return rc; }
   if (rc == RELAY_L_FAULT) return rc;
   return fail(s, rc, f.oid);
 }
@@ -355,7 +367,7 @@ static int on_ack(relay_session *s, const relay_signed *g) {
   if (!s->awaiting_ack || memcmp(p, s->sent_oid, 32)) return 0;       /* ACKs are not themselves acknowledged; ignore unknown */
   if (st == RELAY_ACK_DURABLY_STORED) relay_store_set_state(&s->node->store, p, RELAY_OS_RELAY_ACKED);   /* DURABLY_ACKED_RELAY, not delivery */
   else if (st == RELAY_ACK_DESTINATION_APPLIED) relay_store_set_state(&s->node->store, p, RELAY_OS_DEST_ACKED);
-  s->awaiting_ack = false; s->serve_pos++; return serve_next(s);
+  s->awaiting_ack = false; s->tx_first_sent = s->tx.first_sent; s->serve_pos++; return serve_next(s);
 }
 
 /* ------------------------------ dispatch ------------------------------ */

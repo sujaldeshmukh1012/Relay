@@ -5,11 +5,11 @@
       "name" : "RelayCore",
       "path" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore",
       "projects" : [
-        "8f8f081534dae902a26d885cb376405a54e78fb7cad510727544c6886be9b9c7",
+        "d6776c45ac02b364511bb363c8b2785e0925e35c638321cb738bf94e8a7721a5",
         "ef91d479fe458a60f5757f38adbf6343f5e6a56fb8cef5b24a4f73a44a37f8b6"
       ]
     },
-    "signature" : "43718f03c9c66ce663a685e0d75c50b887d1438f81f5823233a9b9bca396dabb",
+    "signature" : "3d511ce49691778c208a86c5f422ab8aa137e4a015d1a4d8a18ae3325eccbfc3",
     "type" : "workspace"
   },
   {
@@ -865,6 +865,14 @@
               {
                 "fileType" : "sourcecode.swift",
                 "guid" : "PACKAGE:relaycore::MAINGROUP::REF_20::REF_0",
+                "name" : "ProspBytes.swift",
+                "path" : "ProspBytes.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:relaycore::MAINGROUP::REF_20::REF_1",
                 "name" : "Runner.swift",
                 "path" : "Runner.swift",
                 "sourceTree" : "<group>",
@@ -882,6 +890,14 @@
               {
                 "fileType" : "sourcecode.swift",
                 "guid" : "PACKAGE:relaycore::MAINGROUP::REF_21::REF_0",
+                "name" : "ProspBytes.swift",
+                "path" : "ProspBytes.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:relaycore::MAINGROUP::REF_21::REF_1",
                 "name" : "Runner.swift",
                 "path" : "Runner.swift",
                 "sourceTree" : "<group>",
@@ -954,13 +970,13 @@
         "0286e2a4e88d1629fde6ed2612d46c96515242024190b0698225faa203e4000a",
         "8be67215e57a7d926be299b76af4e998f8fc29003bb5e00971a566f4b5c21e10",
         "ece3f1e6401798826141660226c704ed13778ea96bb5001aac1e6898d2b392a1",
-        "12be3cb96e508970d3292c6302d13d227553e2f994bd9b299c38a34ded1be385",
-        "1a09a0ba6cb3d12415f09529b691d0c945f79ad1a5f2d76d729db54df51657fc",
+        "d695bc58a86f5b9cb0e126c975e624c8e8d16b4f9c4026051238cea439c2bf94",
+        "f36b79ab76ed15d2e78eee11eb1cbfe099f7dc6883fdde4e68c848f5593d7ad9",
         "f92c531730f8af579ba8dfcfaaa8e43c376d6ffa14dd42e998e22c4568d3128c",
         "ea454e53d358da8cd726e1aa24a9cb8f698e44a66a69e085fb04d163ab91de72"
       ]
     },
-    "signature" : "8f8f081534dae902a26d885cb376405a54e78fb7cad510727544c6886be9b9c7",
+    "signature" : "d6776c45ac02b364511bb363c8b2785e0925e35c638321cb738bf94e8a7721a5",
     "type" : "project"
   },
   {
@@ -5312,6 +5328,15 @@
 
               ],
               "removeHeadersOnCopy" : "false"
+            },
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:relaycore::MAINGROUP::REF_20::REF_1",
+              "guid" : "PACKAGE-TARGET:RelayConformance::BUILDPHASE_0::1",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
             }
           ],
           "guid" : "PACKAGE-TARGET:RelayConformance::BUILDPHASE_0",
@@ -5367,7 +5392,7 @@
       "productTypeIdentifier" : "org.swift.product-type.library.static",
       "type" : "standard"
     },
-    "signature" : "12be3cb96e508970d3292c6302d13d227553e2f994bd9b299c38a34ded1be385",
+    "signature" : "d695bc58a86f5b9cb0e126c975e624c8e8d16b4f9c4026051238cea439c2bf94",
     "type" : "target"
   },
   {
@@ -7025,6 +7050,15 @@
 
               ],
               "removeHeadersOnCopy" : "false"
+            },
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:relaycore::MAINGROUP::REF_21::REF_1",
+              "guid" : "PACKAGE-TARGET:RelayConformance-3C364FF84773E78-dynamic::BUILDPHASE_0::1",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
             }
           ],
           "guid" : "PACKAGE-TARGET:RelayConformance-3C364FF84773E78-dynamic::BUILDPHASE_0",
@@ -7120,7 +7154,7 @@
       "productTypeIdentifier" : "com.apple.product-type.library.dynamic",
       "type" : "standard"
     },
-    "signature" : "1a09a0ba6cb3d12415f09529b691d0c945f79ad1a5f2d76d729db54df51657fc",
+    "signature" : "f36b79ab76ed15d2e78eee11eb1cbfe099f7dc6883fdde4e68c848f5593d7ad9",
     "type" : "target"
   },
   {

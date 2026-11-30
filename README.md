@@ -2,7 +2,7 @@
 
 **RELAY is an offline-first infrastructure for exchanging signed data objects between nearby devices and letting each device independently verify whether a decision is supported by the evidence it holds. It needs no internet, no server and no cloud service.**
 
-Status: specification **v1.0.0 frozen** (`core/`). Reference implementations are **in progress**. Nothing here has passed physical interoperability testing, independent security review or research validation. See [Status](#status) for exactly what exists.
+Status: specification **v1.0.1 frozen** (errata over v1.0.0) (`core/`). Reference implementations are **in progress**. Nothing here has passed physical interoperability testing, independent security review or research validation. See [Status](#status) for exactly what exists.
 
 ## What RELAY is, precisely
 
@@ -55,7 +55,7 @@ Start reading at [core/README.md](core/README.md), then [core/PROTOCOL_CONSTANTS
 
 | Item | State |
 |---|---|
-| Specification v1.0.0 (`core/`) | Frozen; golden vectors verified by an independent script (`python3 -I core/conformance/verify_vectors.py`, needs only Python 3 + OpenSSL) |
+| Specification v1.0.1 (`core/`) | Frozen; golden vectors verified by an independent script (`python3 -I core/conformance/verify_vectors.py`, needs only Python 3 + OpenSSL) |
 | iOS implementation | In progress; see [ios/](ios/) |
 | ESP32 implementation | In progress; see [embedded/](embedded/) |
 | Android implementation | Not in this repo yet |

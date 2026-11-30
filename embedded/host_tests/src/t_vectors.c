@@ -98,7 +98,7 @@ static void fabric_vectors(void) {
     int rc1 = relay_xfer_rx_frame(&x, &f); CHECK(C, rc1 == 0 && x.credit == 0, "duplicate frame idempotent and consumes no credit"); }
   relay_xfer_tx t2; relay_xfer_tx_begin(&t2, relay_session_id(ni, nr), dev, oid, fr, 277, 64, V_FB_RESUME_REQ); uint8_t ob[RELAY_FRAME_MAX];
   CHECK(C, relay_xfer_tx_next(&t2, ob, sizeof ob) == 0, "sender never sends with zero credit");
-  t2.credit = 213; size_t fl = relay_xfer_tx_next(&t2, ob, sizeof ob); relay_frame g; int dr = relay_frame_decode(ob, fl, 4096, &g);
+  t2.credit_limit = 213; size_t fl = relay_xfer_tx_next(&t2, ob, sizeof ob); relay_frame g; int dr = relay_frame_decode(ob, fl, 4096, &g);
   CHECK(C, dr == 0 && g.offset == V_FB_RESUME_REQ && g.length == 64 && !(g.flags & RELAY_FF_FIRST), "resumed sender starts at requested contiguous offset, FIRST only at offset 0");
 }
 static int fail_persist(void *u, const uint8_t t[16], const uint8_t o[32], uint32_t total, uint32_t off, const uint8_t *d, size_t n) { (void)u; (void)t; (void)o; (void)total; (void)off; (void)d; (void)n; return RELAY_L_FAULT; }

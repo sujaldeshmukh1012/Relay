@@ -15,16 +15,16 @@ public final class SimulatedWorld {
         self.authority = authority; self.workspaceID = workspaceID; self.epoch = epoch
     }
 
-    public func enrollment(for key: COSEKey, roles: UInt32, from: UInt64 = 0, until: UInt64? = nil, policyEpoch: UInt64 = 1) throws -> SignedObject {
+    public func enrollment(for key: COSEKey, roles: UInt32, from: UInt64 = 0, until: UInt64? = nil, policyEpoch: UInt64? = nil) throws -> SignedObject {
         authoritySeq += 1
-        return try RelayNode.issueEnrollment(authority: authority, workspaceID: workspaceID, subject: key, roles: roles, policyEpoch: policyEpoch, validFrom: from, validUntil: until, sequence: authoritySeq)
+        return try RelayNode.issueEnrollment(authority: authority, workspaceID: workspaceID, subject: key, roles: roles, policyEpoch: policyEpoch ?? epoch, validFrom: from, validUntil: until, sequence: authoritySeq)
     }
 
     public func makeNode(roles: UInt32 = RelayNode.allRoles, storePath: String = ":memory:", maxBytes: Int = 16 * 1024 * 1024,
                          identity: DeviceIdentity = .generate(), until: UInt64? = nil) throws -> RelayNode {
         let store = try ObjectStore(path: storePath, maxBytes: maxBytes)
         let node = RelayNode(identity: identity, store: store, nowMs: { [unowned self] in self.clockMs })
-        let cred = try enrollment(for: identity.coseKey, roles: roles, until: until)
+        let cred = try enrollment(for: identity.coseKey, roles: roles, until: until, policyEpoch: epoch)
         try node.provision(workspaceID: workspaceID, authorityKeys: [authority.coseKey], credentialRecord: cred.transferRecord, currentEpoch: epoch)
         return node
     }

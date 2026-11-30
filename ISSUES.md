@@ -1,5 +1,22 @@
 # Shared Implementation Issues
 
+## Resolution index (core v1.0.1)
+
+All entries below were reviewed and decided in `core/PROTOCOL_CONSTANTS.md` §14 and `core/spec/05-prosp.md` §12. Implementations must conform to v1.0.1; re-open an entry only with a new finding.
+
+| Decision | Entries |
+|---|---|
+| Transfer record / bare COSE in AUTH_RESPONSE (§14.1) | EMB-001, IOS-012 |
+| Cumulative credit (§14.2) | EMB-002, IOS-001 |
+| CBOR nesting 24, set-like arrays, nested unknown keys (§14.3) | IOS-002, IOS-008, EMB-017 |
+| Trust state: ENROLL carries key, epoch, roles, credential_id, units (§14.4) | EMB-012, IOS-007, EMB-003, IOS-005, IOS-006, EMB-009, IOS-004, EMB-019 |
+| Capability minimum (§14.5) | EMB-010 |
+| Audience/relays (§14.6) | IOS-010 |
+| Advertising byte order, ACK details, partial expiry (§14.7) | EMB-013, EMB-016, EMB-014 |
+| Contract acceptance (§14.8) | IOS-016, EMB-004 |
+| Obligations, operator arguments, admissibility, FRESH, coverage, invalidation, residual, reduction, capsules, merge (spec/05 §12) | EMB-004, EMB-005, EMB-006, EMB-007, EMB-008, EMB-018, IOS-003, IOS-009, IOS-011, IOS-013, IOS-014, IOS-015 |
+| Out of scope for the spec: UART/tool provisioning format | EMB-011 (resolved by validation-order text), EMB-015 |
+
 Record specification ambiguities or contradictions found during implementation here. Do not edit `core/`.
 
 Format: `ID | spec reference | affected functionality | observed problem | proposed resolution | reporter | status`

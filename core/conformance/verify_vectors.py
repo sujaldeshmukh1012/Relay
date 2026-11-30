@@ -230,6 +230,105 @@ for cs_ in P['cases']:
 pm=P['merge_example'];chk('merge example union',sorted(set(pm['a'])|set(pm['b']))==pm['expected_union'])
 chk('merge commutative/idempotent',set(pm['a'])|set(pm['b'])==set(pm['b'])|set(pm['a']) and set(pm['a'])|set(pm['a'])==set(pm['a']))
 iv=P['invalidation_example'];chk('invalidation example',[x for x in iv['active_before'] if x not in iv['targets']]==iv['active_after'])
+# ---- byte-level PROSP vector (v1.0.1)
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import prosp_ref as PR
+pb=J('prosp-bytes.json')
+keys={n:H(k['cose_key_hex']) for n,k in pb['keys'].items()}
+pubs={}
+for n,kb in keys.items():
+    k=dec(kb);chk('bytes: key '+n+' canonical, on curve, id',enc(k)==kb and oncurve(int.from_bytes(k[-2],'big'),int.from_bytes(k[-3],'big')) and S(kb).hex()==pb['keys'][n]['device_id_hex'])
+    pubs[S(kb).hex()]=(k[-2].hex(),k[-3].hex())
+O={}
+for name,o in pb['objects'].items():
+    rec=H(o['transfer_record_hex']);r=dec(rec);cose_b=r[1];cose=dec(cose_b);ob=cose[2];obj=dec(ob)
+    ok=set(r)=={0,1} and isinstance(cose_b,bytes) and r[0]==S(ob) and S(ob).hex()==o['object_id_hex'] and cose[1]=={} and len(cose[3])==64 and len(rec)<=4096
+    ok&=obj[0]==[1,0] and obj[1]==o['message_type'] and obj[2]==H(pb['workspace_id_hex']) and obj[10]==0 and obj[3].hex()==o['origin'] and obj[4]==o['sequence'] and sorted(obj)==[0,1,2,3,4,5,6,10]
+    prot=dec(cose[0]);ok&=prot=={1:-7,3:'application/relay+cbor',4:obj[3]}
+    sg=cose[3];ok&=int.from_bytes(sg[32:],'big')<=N//2
+    chk('bytes: '+name+' canonical/record/envelope',ok)
+    px,py=pubs[o['origin']]
+    chk('bytes: '+name+' OpenSSL ES256 signature',ossl(spki(px,py),enc(['Signature1',cose[0],b'',ob]),der(sg),False))
+    O[name]=obj;o['_id']=S(ob)
+# ENROLL key binding
+for nm,who in(('enroll_ios','ios'),('enroll_esp32','esp32'),('enroll_android','android')):
+    p=O[nm][6];chk('bytes: '+nm+' carries subject COSE_Key, subject_id=SHA256(key)',p[0]==0 and enc(p[6])==keys[who] and p[2]==S(keys[who]) and O[nm][3]==H(pb['keys']['authority']['device_id_hex']))
+# node IDs recomputed over the whole contract expression
+def chk_nodes(e):
+    op,nid=e[0],e[1];args=e[2:]
+    assert nid==PR.node_id(op,args),'node id'
+    kids=args[1:] if op==10 else args
+    if op in(1,2,3,10,15):
+        for k in kids:chk_nodes(k)
+cx=O['contract'][6][3]
+try:chk_nodes(cx);okn=True
+except AssertionError:okn=False
+chk('bytes: every contract node_id = first16(SHA256([op,args...]))',okn)
+nm_=pb['node_ids_hex'];chk('bytes: named node ids',cx[1].hex()==nm_['AND'] and cx[2][1].hex()==nm_['A'] and cx[3][1].hex()==nm_['B'] and cx[4][1].hex()==nm_['OR'])
+cp=O['contract'][6]
+obl=[1 for _ in range(0)]
+def count_obl(e):
+    n=1 if e[0] in PR.OBLIGATION else 0
+    if e[0] in(1,2,3,10,15):
+        for k in (e[3:] if e[0]==10 else e[2:]):n+=count_obl(k)
+    return n
+chk('bytes: contract obligations <=32, limits [128,16,32], approval_ids empty',count_obl(cx)==4 and cp[9]==[128,16,32] and cp[8]==[])
+# evaluation
+scope=cp[2];ee=pb['evaluation_epoch']
+roles={}
+for nm in('enroll_ios','enroll_esp32','enroll_android'):roles[O[nm][6][2]]=O[nm][6][3]
+atoms={}
+for nm in('evidence_a','evidence_b','evidence_c'):
+    p=O[nm][6];atoms[pb['objects'][nm]['_id']]=dict(entity=p[0],pred=p[1],value=p[2],unit=p[3],source=p[4],seq=p[5],obs=(p[6][0],p[6][1],p[6][2]),deps=p[10],authctx=p[11])
+chk('bytes: evidence authorization_context = signer ENROLL id',all(atoms[pb['objects'][nm]['_id']]['authctx']==pb['objects'][en]['_id'] for nm,en in(('evidence_a','enroll_ios'),('evidence_b','enroll_esp32'),('evidence_c','enroll_android'))))
+known={pb['objects'][n]['_id'] for n in('enroll_ios','enroll_esp32','enroll_android','contract')}
+INVOBJ={pb['objects']['invalidation_c']['_id']:pb['objects']['invalidation_c']}
+def targets(invs):return [t for i in invs for t in O['invalidation_c'][6][0]]
+def mkctx(ids,inv=()):return PR.Ctx((scope[0],scope[1]),(ee['kind'],ee['value'],ee['uncertainty']),pb['time_confidence'],cp[4],roles,{i:atoms[i] for i in ids},inv,known)
+STATE={PR.T:0,PR.F:1,PR.U:2,PR.C:3,PR.ST:4,PR.UN:5,PR.IV:6}
+for st in pb['stages']:
+    ids=[H(x) for x in st['evidence']];inv=[H(x) for x in st.get('invalidations',[])]
+    v,rsd,sat=PR.ev(mkctx(ids,targets(inv)),cx)
+    ok=STATE[v]==st['state'] and PR.enc(rsd).hex()==st['residual_hex'] if st['name'] in('p0','merge_no_invalidation','merge_with_invalidation') else STATE[v]==st['state']
+    chk('bytes: stage '+st['name']+' state + canonical residual',ok,f'{v}')
+# reductions and capsules
+def obj_(n):return O[n][6]
+chain=[('capsule_p0',None,None),('capsule_p1','reduction_r1','capsule_p0'),('capsule_p2','reduction_r2','capsule_p1'),('capsule_p3','reduction_r3','capsule_p2')]
+evid_so_far={'capsule_p0':[],'capsule_p1':['evidence_a'],'capsule_p2':['evidence_a','evidence_b'],'capsule_p3':['evidence_a','evidence_b','evidence_c']}
+for cap,red,par in chain:
+    c=obj_(cap);ids=sorted(pb['objects'][e]['_id'] for e in evid_so_far[cap])
+    ok=c[0]==pb['objects']['contract']['_id'] and c[10]==ids and c[14]==[] and c[8]==[] and c[9]==[] and c[12] is None and c[13]==8 and c[1]==1 and c[2]==scope
+    ok&=c[7]==sorted({pb['objects']['contract']['_id']}|{atoms[i]['authctx'] for i in ids}) and c[5]==sorted(PR.non_const_ids(c[4]))
+    if par is None:ok&=c[11]==[] and c[4]==cx and c[6]==[]
+    else:
+        r=obj_(red);pr=obj_(par)
+        ok&=c[11]==[pb['objects'][par]['_id']] and r[0]==pb['objects'][par]['_id'] and r[3]==S(PR.enc(pr[4])) and r[1]==c[0] and r[2]==c[3]
+        try:rr=PR.verify_reduction(cx,pr[4],r[5],mkctx(sorted(set(pr[10])|set(r[6]))))
+        except ValueError:rr=None
+        ok&=rr is not None and PR.enc(rr)==PR.enc(r[4])==PR.enc(c[4])
+        ok&=c[6]==sorted(set(pr[6])|{n for n in r[5] if PR.find(cx,n)})
+    chk('bytes: '+cap+(' via '+red if red else '')+' (reduction recomputed, hashes, fields)',ok)
+# negative reduction cases: independent mutation checks
+r=obj_('reduction_r2');pr=obj_('capsule_p1')
+def red_ok(named,parent,ids):
+    try:PR.verify_reduction(cx,parent,named,mkctx(ids));return True
+    except ValueError:return False
+chk('bytes: reduction naming undecided node (OR with only A,B evidence) is rejected',not red_ok([cx[4][1]],pr[4],sorted(set(pr[10])|set(r[6]))))
+chk('bytes: reduction without its cited evidence is rejected',not red_ok(r[5],pr[4],sorted(pr[10])))
+chk('bytes: reduction naming already-CONST node is rejected',not red_ok([cx[2][1]],pr[4],sorted(set(pr[10])|set(r[6]))))
+chk('bytes: tampered prior_residual_hash would differ',S(PR.enc(cx))!=r[3])
+# merges
+inputs=sorted([pb['objects']['capsule_p2']['_id'],pb['objects']['capsule_p3']['_id']])
+for mn,cn,invl in(('merge_m1','capsule_merge_no_invalidation',[]),('merge_m2','capsule_merge_with_invalidation',[pb['objects']['invalidation_c']['_id']])):
+    m=obj_(mn);c=obj_(cn);ids=sorted(pb['objects'][e]['_id'] for e in('evidence_a','evidence_b','evidence_c'))
+    v,rsd,sat=PR.ev(mkctx(ids,targets(invl)),cx)
+    ok=m[2]==inputs and m[3]==ids and m[5]==invl and m[6]==pb['objects'][cn]['_id'] and c[4]==rsd and c[6]==sorted(sat) and c[5]==sorted(PR.non_const_ids(rsd)) and c[10]==ids and c[14]==invl and c[11]==[]
+    chk('bytes: '+mn+' = canonical Eval residual over unions (commutative: inputs sorted)',ok)
+inv=O['invalidation_c'][6]
+chk('bytes: invalidation targets Evidence Atom C, scope matches, effective<=evaluation epoch',inv[0]==[pb['objects']['evidence_c']['_id']] and inv[1]==scope and inv[4][0]==ee['kind'] and inv[4][1]<=ee['value'] and inv[6]==0)
+chk('bytes: invalidation reopens C or D while A,B stay reduced',pb['stages'][-1]['state']==2 and pb['stages'][-2]['state']==0)
+rv=O['result_supported'][6]
+chk('bytes: VERIFICATION_RESULT SUPPORTED with freshness_boundary',rv[3]==0 and rv[4]==1 and rv[9][1]==1799999990000+60000)
 # ---- capability registry projections
 import csv
 reg={r['symbol']:int(r['bit']) for r in csv.DictReader(open(R/'registry/capabilities.csv'))}

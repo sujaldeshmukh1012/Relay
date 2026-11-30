@@ -3,7 +3,7 @@
   "profile": "MIP-1",
   "status": "FROZEN",
   "blocking": false,
-  "files": ["canonical-cose.json", "auth.json", "fabric.json", "prosp.json", "negative.json", "capabilities.json"],
+  "files": ["canonical-cose.json", "auth.json", "fabric.json", "prosp.json", "negative.json", "capabilities.json", "prosp-bytes.json"],
   "checksum_file": "SHA256SUMS",
   "verification": "Consume static expected values without regenerating them from implementation code. Cryptographic checks need only the shipped public keys; no private key material is included."
 }

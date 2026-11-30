@@ -54,7 +54,7 @@ A Coverage Attestation asserts only one source's declared coverage for its scope
 
 ## 6. Residualization and reduction verification
 
-A reduction may replace only TRUE or FALSE nodes with `[CONST,new_node_id,value]`. Other values remain structurally present. Nodes not replaced keep their original `node_id` from the contract even though their descendants changed; the `node_id` formula is applied only to the original contract and to each replacement CONST (`first16(SHA-256(canonical CBOR [0,value]))`). Supporting IDs are recorded in PROOF_REDUCTION, not the CONST. Omitted children remain recoverable from the immutable contract.
+A reduction may replace only TRUE or FALSE nodes with `[CONST,new_node_id,value]` (exact verification procedure: §12.8). Other values remain structurally present. Nodes not replaced keep their original `node_id` from the contract even though their descendants changed; the `node_id` formula is applied only to the original contract and to each replacement CONST (`first16(SHA-256(canonical CBOR [0,value]))`). Supporting IDs are recorded in PROOF_REDUCTION, not the CONST. Omitted children remain recoverable from the immutable contract.
 
 A receiver validates a reduction by checking contract/context/prior residual hash, obtaining every reference, recomputing every named node from the original contract, replacing exactly those nodes, encoding canonically, and comparing the resulting bytes/hash. Any mismatch returns error 1501 and leaves the parent unchanged. A signature alone never validates a reduction.
 
@@ -85,3 +85,34 @@ Generate requests for unresolved selectors, stale values, conflicts, coverage ga
 ## 11. Bounds
 
 MIP-1 accepts 128 nodes, depth 16, 32 obligations, and 64 dependencies. Evaluation uses postorder traversal with an explicit bounded stack and indexed evidence lookup. Arbitrary code, loops, recursion dependent on remote input, dynamic modules, side effects, and floating point are forbidden.
+
+## 12. Normative clarifications (v1.0.1)
+
+Where this section differs from earlier text in this document it governs. Protocol Constants §14 holds the trust-state and wire rules these depend on.
+
+### 12.1 Obligations
+An *obligation* is a node whose operator consumes evidence: EQ, NE, LT, LE, GT, GE, PRESENT, FRESH, AUTH_SOURCE or COVERED. The limit of 32 counts these nodes, each once.
+
+### 12.2 Operator arguments
+A selector is the map `{0:entity_id bstr32,1:predicate_id uint32}`. PRESENT, FRESH, AUTH_SOURCE and COVERED take the bare selector map as their first argument. Comparison operators take two terms: a selector term is the one-element array `[selector]`; a literal term is the two-element array `[typed_value,unit_id]`. Node ID of every node is `first16(SHA-256(canonical CBOR of [operator_id, arguments...]))` where each child expression appears with its own node ID included.
+
+### 12.3 Admissibility additions
+In addition to §4: (a) the atom's `entity_id` is in the contract scope `entity_ids` when that list is non-empty; (b) the source is authorized for the predicate if for at least one `source_rule` naming that predicate the source holds all bits of the rule's role under Protocol Constants §14.4; (c) every object in the atom's `dependencies` and its `authorization_context` is known and not directly invalidated (non-transitive); (d) unit rule of §14.4. An atom failing only because a dependency or credential is unknown is retained incomplete and is not admissible until it arrives.
+
+### 12.4 FRESH and freshness_boundary
+When several agreeing atoms resolve a selector, FRESH uses the one with the greatest `observed_epoch.value`, ties broken by smallest object ID. Its epoch kind must equal the FRESH `epoch_kind` and the evaluation epoch kind, and the context `time_confidence` must be at least `min_confidence`; otherwise FRESH returns UNKNOWN. VERIFICATION_RESULT `freshness_boundary` is `{0:evaluation_epoch.kind,1:v,2:0}` where `v` is the minimum over all FRESH nodes that evaluated TRUE of `(obs.value + max_age)`, or the evaluation epoch value if none.
+
+### 12.5 Coverage applicability
+A Coverage Attestation applies to a selector when its `source_id` equals the rule/argument source, its scope `scope_id` equals the contract scope ID, its scope `entity_ids` is empty or contains the selector entity, its epoch kinds equal the evaluation epoch kind, and `epoch_start <= evaluation epoch value <= epoch_end`. It is gap-free when `gaps` is empty. `set_commitment` is carried but not checked in MIP-1.
+
+### 12.6 Invalidation applicability
+An INVALIDATION is applicable when its issuer is the target's source or holds EVIDENCE_AUTHORITY or WORKSPACE_AUTHORITY, its scope `scope_id` equals the contract scope ID, its `effective_epoch` has the evaluation epoch kind and a value not greater than the evaluation epoch value. A receiver rejects at acceptance (INVALID_OBJECT) an INVALIDATION naming a known object that is neither an Evidence Atom nor a Coverage Attestation. A target not yet known is retained: the invalidation applies when the target arrives.
+
+### 12.7 Canonical residual of Eval
+The residual produced by Eval is the contract expression in which every *obligation node* whose value is TRUE or FALSE is replaced by `[0,new_node_id,value]` with `new_node_id = first16(SHA-256(canonical CBOR [0,value]))`. Interior nodes (AND, OR, NOT, THRESHOLD, BLOCK) keep their original node IDs and children order. Obligation nodes evaluating to any other value remain unchanged. `satisfied_node_ids` are the original IDs of obligation nodes replaced with TRUE; `remaining_node_ids` are the node IDs of all non-CONST nodes of the residual; both ascending. FALSE nodes appear in neither list.
+
+### 12.8 Reduction verification
+A PROOF_REDUCTION names `reduced_node_ids`: original contract node IDs, none already CONST in the parent residual. The verifier (1) loads the parent capsule (`parent_capsule_id`) and checks `contract_id`, `evaluation_context`, and `prior_residual_hash = SHA-256(canonical CBOR of the parent capsule's residual_expression)`; (2) obtains every referenced object; (3) evaluates each named node from the original contract using the evidence/coverage/invalidation sets formed by uniting the parent capsule's lists with the reduction's lists; each named node must evaluate to TRUE or FALSE; (4) replaces the named nodes in the parent residual outermost first with `[0,new_node_id,value]` as in §12.7 (a named node absent from the residual at replacement time is an error); (5) compares the canonical bytes with `resulting_residual`. Any failure is INVALID_REDUCTION (1501); the parent is unchanged. A reduction may replace interior nodes, unlike the canonical Eval residual.
+
+### 12.9 Capsules and merge
+A capsule created from a reduction has `parent_capsule_ids=[parent]`, `evidence_ids`/`coverage_ids`/`invalidation_ids` equal to the unions above, `satisfied_node_ids` = the parent's plus the nodes reduced to TRUE, `remaining_node_ids` per §12.7, and `required_dependencies` = the contract ID plus the `authorization_context` IDs of every cited evidence atom. The initial capsule has no parent and `residual_expression` equal to the contract expression. A PROOF_MERGE's `resulting_capsule_id` is the ID of a capsule whose residual is the canonical Eval residual (§12.7) over the unions; `input_capsule_ids` contributes only its evidence, coverage and invalidation sets.

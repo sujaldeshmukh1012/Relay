@@ -38,6 +38,7 @@ typedef struct relay_session {
   uint8_t serve[RELAY_REQUEST_IDS][32]; uint32_t serve_resume[RELAY_REQUEST_IDS]; uint8_t nserve, serve_pos; bool serving;
   uint8_t sent_oid[32]; bool awaiting_ack;
   relay_xfer_rx rx; relay_xfer_tx tx; uint8_t txbuf[RELAY_MAX_OBJECT_RECORD]; size_t txbuf_n;
+  uint64_t tx_limit, tx_first_sent, rx_granted, rx_acc; uint32_t rx_mark; bool rx_mark_valid;   /* cumulative credit counters (s14.2) */
   uint8_t violations; uint32_t stored_count, rejected_count;
   uint8_t sa[RELAY_SCRATCH], sb[RELAY_SCRATCH + 2048]; uint8_t frame[RELAY_FRAME_MAX];
 } relay_session;

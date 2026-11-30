@@ -28,7 +28,7 @@ An immutable object is the integer-keyed map frozen in Protocol Constants §5. T
 
 `object_id = SHA-256(canonical_cbor(immutable_object))`.
 
-The transferable signed object is COSE_Sign1 as frozen in Protocol Constants §§5 and 12. The unprotected map is empty. Validation order is: bounds; CBOR syntax; deterministic encoding by decode/re-encode byte comparison; protected-header exact fields; public-key/device-ID binding; payload/envelope schema; object-ID recomputation; low-S signature verification; time; workspace trust; authorization. Failure at a step MUST NOT be repaired or reserialized.
+The transferable signed object is COSE_Sign1 as frozen in Protocol Constants §§5 and 12. The unprotected map is empty. Validation order is: bounds; CBOR syntax; deterministic encoding by decode/re-encode byte comparison; protected-header exact fields; envelope structure; public-key lookup and device-ID binding (for HELLO the key comes from the payload); object-ID recomputation; low-S signature verification; full payload schema; time; workspace trust; authorization. Failure at a step MUST NOT be repaired or reserialized.
 
 The outer transfer record is `{0: object_id,1:cose_sign1}`. Forwarding metadata is Fabric-local state and never encoded in the MIP-1 record.
 
@@ -46,7 +46,7 @@ Protocol Constants §7 is the sole complete normative payload registry. Duplicat
 
 ## 6. Limits and unknown fields
 
-MIP-1 signed control records MUST fit 3072 bytes and durable signed records 4096 bytes. Arrays/maps are bounded by schema; absent a tighter bound, maximum items is 128 and maximum nesting is 16. Text and byte strings obey their schema and MIP-1 ASCII rule.
+MIP-1 signed control records MUST fit 3072 bytes and durable signed records 4096 bytes. Arrays/maps are bounded by schema; absent a tighter bound, maximum items is 128 and maximum nesting is 24 (the PROSP expression depth limit of 16 is separate; see Protocol Constants §14.3). Text and byte strings obey their schema and MIP-1 ASCII rule.
 
 Unknown keys 0..127 cause UNSUPPORTED_SCHEMA. Unknown keys 128..255 are ignored for semantics; because the signed original remains immutable, a relay forwards its original bytes, not a reconstructed map. Duplicate fields, wrong types, unsorted set-like arrays, duplicate set members, out-of-range values, invalid UTF-8/NFC, excess nesting, trailing bytes, or a bytewise mismatch after deterministic re-encoding cause INVALID_OBJECT or INVALID_CANONICAL_ENCODING as applicable.
 

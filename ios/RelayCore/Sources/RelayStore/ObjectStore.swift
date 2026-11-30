@@ -103,6 +103,37 @@ public final class ObjectStore: @unchecked Sendable {
         }
     }
 
+    /// PROTOCOL_CONSTANTS 14.4: an object whose origin key is not yet known cannot be verified, but is retained as incomplete.
+    /// Stored as-is (status incomplete, never inventoried); promoted/quarantined once the authorizing update arrives.
+    public func commitUnverified(objectID: Data, type: UInt16, origin: Data, workspace: Data, sequence: UInt64, record: Data,
+                                 expires: Epoch?, audience: [Data]?, dependencies: [Data], nowMs: UInt64) throws {
+        try sync {
+            if try containsLocked(objectID) { return }
+            try ensureSpace(for: record.count, nowMs: nowMs)
+            try db.exec("BEGIN IMMEDIATE")
+            do {
+                try db.exec("INSERT INTO objects(id,type,origin,workspace,seq,record,size,priority,expires_kind,expires_value,status,protected,received_ms,audience) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                            [.blob(objectID), .int(Int64(type)), .blob(origin), .blob(workspace), .int(i64(sequence)), .blob(record), .int(Int64(record.count)), .int(128),
+                             expires.map { .int(Int64($0.kind)) } ?? .null, expires.map { .int(i64($0.value)) } ?? .null, .int(Int64(ObjectStatus.incomplete.rawValue)), .int(1), .int(Int64(nowMs)),
+                             audience.map { .blob($0.reduce(Data()) { $0 + $1 }) } ?? .null])
+                for d in Set(dependencies) { try db.exec("INSERT OR IGNORE INTO deps(object_id,dep_id) VALUES(?,?)", [.blob(objectID), .blob(d)]) }
+                try db.exec("COMMIT")
+            } catch { try? db.exec("ROLLBACK"); throw error }
+        }
+    }
+
+    /// Add the dedupe/sequence index entry for an object that has just been verified (1105 on a different ID for the same tuple).
+    public func registerSequence(_ obj: SignedObject) throws {
+        try sync {
+            if let e = try db.query("SELECT object_id FROM seq_index WHERE origin=? AND workspace=? AND seq=?", [.blob(obj.origin), .blob(obj.envelope.workspaceID), .int(i64(obj.envelope.sequence))]).first?[0].data, e != obj.objectID {
+                throw RelayError(.replayOrSequenceRollback, "sequence reuse with different object id")
+            }
+            try db.exec("INSERT OR IGNORE INTO seq_index(origin,workspace,seq,object_id) VALUES(?,?,?,?)", [.blob(obj.origin), .blob(obj.envelope.workspaceID), .int(i64(obj.envelope.sequence)), .blob(obj.objectID)])
+        }
+    }
+
+    public func delete(_ id: Data) { sync { _ = try? db.exec("DELETE FROM objects WHERE id=?", [.blob(id)]); _ = try? db.exec("DELETE FROM deps WHERE object_id=?", [.blob(id)]) } }
+
     // MARK: reads
 
     private func containsLocked(_ id: Data) throws -> Bool { try !db.query("SELECT 1 FROM objects WHERE id=?", [.blob(id)]).isEmpty }

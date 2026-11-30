@@ -16,18 +16,19 @@ public struct Membership: Equatable, Sendable {
 public struct WorkspaceTrust: Sendable {
     public let workspaceID: Data
     public private(set) var authorities: [Data: COSEKey] = [:]
-    /// Local WORKSPACE_EPOCH used to judge MIP-1 credential validity (no wall clock needed). See ISSUES IOS-006.
-    public var currentEpoch: UInt64
+    /// PROTOCOL_CONSTANTS 14.4: the current WORKSPACE_EPOCH is the highest policy_epoch among the valid authority-signed
+    /// updates held (0 if none). It is derived, never set locally.
+    public var currentEpoch: UInt64 { policyEpoch }
     public private(set) var policyEpoch: UInt64 = 0
     public private(set) var policyConflicted = false
     public private(set) var members: [Data: Membership] = [:]
     public private(set) var revoked: Set<Data> = []
     public private(set) var updates: [SignedObject] = []
 
+    /// `currentEpoch` is accepted for source compatibility and ignored (see `currentEpoch`).
     public init(workspaceID: Data, authorityKeys: [COSEKey], currentEpoch: UInt64 = 0) {
         self.workspaceID = workspaceID
         for k in authorityKeys { authorities[k.deviceID] = k }
-        self.currentEpoch = currentEpoch
     }
 
     public var knownKeys: [Data: COSEKey] {
@@ -42,8 +43,9 @@ public struct WorkspaceTrust: Sendable {
         guard obj.envelope.workspaceID == workspaceID else { throw RelayError(.untrustedWorkspace, "workspace mismatch") }
         guard authorities[obj.origin] != nil else { throw RelayError(.unauthorizedSource, "update not issued by a pinned authority") }
         let u = try WorkspaceUpdatePayload(payload: obj.payload)
-        if u.updateType == .enroll, let k = u.replacementKey, k.deviceID != u.subjectID {
-            throw RelayError(.invalidObject, "ENROLL key does not bind to subject_id")
+        if u.updateType == .enroll || u.updateType == .rotateKey {
+            guard let k = u.replacementKey, u.updateType == .rotateKey || k.deviceID == u.subjectID else { throw RelayError(.invalidObject, "ENROLL must carry the subject COSE_Key bound to subject_id") }
+            if u.updateType == .rotateKey, u.replacementKey == nil { throw RelayError(.invalidObject, "ROTATE_KEY needs replacement_key") }
         }
         if updates.contains(where: { $0.objectID == obj.objectID }) { return }
         updates.append(obj)
@@ -56,7 +58,7 @@ public struct WorkspaceTrust: Sendable {
         // Competing valid updates at one policy epoch for the same subject: the smallest object ID wins; mark conflicted.
         var winners: [(SignedObject, WorkspaceUpdatePayload)] = []
         var seen: [String: (SignedObject, WorkspaceUpdatePayload)] = [:]
-        for (o, u) in parsed.sorted(by: { ($0.1.policyEpoch, $0.0.objectID.hex) < ($1.1.policyEpoch, $1.0.objectID.hex) }) {
+        for (o, u) in parsed.sorted(by: { ($0.1.policyEpoch, $0.1.updateType == .revoke ? 1 : 0, $0.0.objectID.hex) < ($1.1.policyEpoch, $1.1.updateType == .revoke ? 1 : 0, $1.0.objectID.hex) }) {
             let key = "\(u.policyEpoch)/\(u.subjectID.hex)/\(u.updateType == .enroll ? 0 : 1)"
             if let prior = seen[key] {
                 if prior.0.objectID != o.objectID { policyConflicted = true }
@@ -68,6 +70,7 @@ public struct WorkspaceTrust: Sendable {
             policyEpoch = max(policyEpoch, u.policyEpoch)
             switch u.updateType {
             case .enroll:
+                revoked.remove(u.subjectID) // a held REVOKE at an equal or higher epoch is replayed after, so only a later ENROLL re-admits
                 members[u.subjectID] = Membership(deviceID: u.subjectID, roles: u.roles, validFrom: u.validFrom, validUntil: u.validUntil,
                                                   policyEpoch: u.policyEpoch, credentialObjectID: o.objectID, key: u.replacementKey)
             case .changeRoles:
@@ -88,17 +91,13 @@ public struct WorkspaceTrust: Sendable {
     public func membership(of device: Data) -> Membership? { members[device] }
     public func isAuthority(_ device: Data) -> Bool { authorities[device] != nil }
 
-    /// Validity of a membership at a given epoch. Epoch kinds must be comparable, otherwise the receiver's current
-    /// WORKSPACE_EPOCH is used (see ISSUES IOS-007).
+    /// A credential is valid when valid_from <= current WORKSPACE_EPOCH <= valid_until (null = unbounded); a credential whose
+    /// epoch kind is not WORKSPACE_EPOCH is not valid in MIP-1. No historic resolution: current state only (14.4).
     public func isActive(_ device: Data, at epoch: Epoch? = nil) -> Bool {
         guard !revoked.contains(device), let m = members[device] else { return false }
-        func within(_ cur: UInt64, _ kindOK: Bool) -> Bool {
-            if m.validFrom.kind == EpochKind.workspaceEpoch.rawValue, cur < m.validFrom.value { return false }
-            if let vu = m.validUntil, vu.kind == EpochKind.workspaceEpoch.rawValue, cur > vu.value { return false }
-            return true
-        }
-        if let e = epoch, e.kind == EpochKind.workspaceEpoch.rawValue { return within(e.value, true) }
-        return within(currentEpoch, true)
+        guard m.validFrom.kind == EpochKind.workspaceEpoch.rawValue, currentEpoch >= m.validFrom.value else { return false }
+        if let vu = m.validUntil { guard vu.kind == EpochKind.workspaceEpoch.rawValue, currentEpoch <= vu.value else { return false } }
+        return true
     }
 
     public func roles(of device: Data) -> UInt32 {
@@ -126,8 +125,8 @@ public struct WorkspaceTrust: Sendable {
         guard u.roles & Roles.requiredForSession == Roles.requiredForSession else { throw RelayError(.unauthorizedSource, "credential lacks TRANSPORT|VERIFY") }
         guard u.policyEpoch == claimedPolicyEpoch else { throw RelayError(.authenticationFailed, "policy epoch mismatch") }
         guard !revoked.contains(peerDeviceID) else { throw RelayError(.authenticationFailed, "revoked at known policy epoch") }
-        if u.validFrom.kind == EpochKind.workspaceEpoch.rawValue, currentEpoch < u.validFrom.value { throw RelayError(.authenticationFailed, "credential not yet valid") }
-        if let vu = u.validUntil, vu.kind == EpochKind.workspaceEpoch.rawValue, currentEpoch > vu.value { throw RelayError(.expiredObject, "credential expired") }
+        guard u.validFrom.kind == EpochKind.workspaceEpoch.rawValue, currentEpoch >= u.validFrom.value else { throw RelayError(.authenticationFailed, "credential not valid at the current WORKSPACE_EPOCH") }
+        if let vu = u.validUntil { guard vu.kind == EpochKind.workspaceEpoch.rawValue else { throw RelayError(.authenticationFailed, "credential epoch kind is not WORKSPACE_EPOCH") }; if currentEpoch > vu.value { throw RelayError(.expiredObject, "credential expired") } }
         return u
     }
 }

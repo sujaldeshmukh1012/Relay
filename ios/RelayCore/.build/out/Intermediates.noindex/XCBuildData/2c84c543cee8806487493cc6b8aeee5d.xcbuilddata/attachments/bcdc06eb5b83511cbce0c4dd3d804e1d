@@ -1,0 +1,59 @@
+{
+  "" : {
+    "diagnostics" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/RelayProsp-primary.dia",
+    "emit-module-dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/RelayProsp-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/RelayProsp-primary-emit-module.dia",
+    "pch" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/RelayProsp-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/RelayProsp-primary.swiftdeps"
+  },
+  "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/Sources/RelayProsp/Capsule.swift" : {
+    "const-values" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Capsule.swiftconstvalues",
+    "dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Capsule.d",
+    "diagnostics" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Capsule.dia",
+    "index-unit-output-path" : "/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Capsule.o",
+    "llvm-bc" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Capsule.bc",
+    "object" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Capsule.o",
+    "swift-dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Capsule.swiftdeps",
+    "swiftmodule" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Capsule~partial.swiftmodule"
+  },
+  "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/Sources/RelayProsp/Evaluator.swift" : {
+    "const-values" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Evaluator.swiftconstvalues",
+    "dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Evaluator.d",
+    "diagnostics" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Evaluator.dia",
+    "index-unit-output-path" : "/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Evaluator.o",
+    "llvm-bc" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Evaluator.bc",
+    "object" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Evaluator.o",
+    "swift-dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Evaluator.swiftdeps",
+    "swiftmodule" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Evaluator~partial.swiftmodule"
+  },
+  "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/Sources/RelayProsp/Expr.swift" : {
+    "const-values" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Expr.swiftconstvalues",
+    "dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Expr.d",
+    "diagnostics" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Expr.dia",
+    "index-unit-output-path" : "/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Expr.o",
+    "llvm-bc" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Expr.bc",
+    "object" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Expr.o",
+    "swift-dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Expr.swiftdeps",
+    "swiftmodule" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Expr~partial.swiftmodule"
+  },
+  "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/Sources/RelayProsp/Models.swift" : {
+    "const-values" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Models.swiftconstvalues",
+    "dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Models.d",
+    "diagnostics" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Models.dia",
+    "index-unit-output-path" : "/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Models.o",
+    "llvm-bc" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Models.bc",
+    "object" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Models.o",
+    "swift-dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Models.swiftdeps",
+    "swiftmodule" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Models~partial.swiftmodule"
+  },
+  "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/Sources/RelayProsp/Truth.swift" : {
+    "const-values" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Truth.swiftconstvalues",
+    "dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Truth.d",
+    "diagnostics" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Truth.dia",
+    "index-unit-output-path" : "/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Truth.o",
+    "llvm-bc" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Truth.bc",
+    "object" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Truth.o",
+    "swift-dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Truth.swiftdeps",
+    "swiftmodule" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayProsp-t.build/Objects-normal/arm64/Truth~partial.swiftmodule"
+  }
+}
