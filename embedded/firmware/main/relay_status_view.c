@@ -80,6 +80,7 @@ void relay_status_publish(relay_node *n, uint8_t session_state, bool connected, 
     size_t o = 0; for (size_t q = 0; q < tn && o < sizeof m->text - 1; q++) m->text[o++] = (tp[q] >= 0x20 && tp[q] <= 0x7e) ? (char)tp[q] : ' ';
     uint32_t roles = 0; for (int q = 0; q < RELAY_MAX_MEMBERS; q++) if (n->trust.mem[q].used && !memcmp(n->trust.mem[q].id, e.origin, 32)) roles = n->trust.mem[q].roles;
     m->official = (roles & 0x08) != 0 || !memcmp(e.origin, n->trust.auth_id, 32);
+    if (!direct && !m->official) continue;      /* broadcasts and alerts only count when an admin sent them */
     st.n_msg++; if (m->kind == 'A') st.n_alert++;
     nt++;
   }

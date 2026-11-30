@@ -4,10 +4,11 @@ import SwiftUI
 struct RelayLiteApp: App {
     @StateObject private var model = AppModel()
     @StateObject private var cloud = CloudRelay()
+    @StateObject private var mesh = AutoMesh()
     var body: some Scene {
         WindowGroup {
-            LiteRoot().environmentObject(model).environmentObject(cloud).tint(Theme.accent)
-                .onAppear { model.bootstrap(); cloud.start(model) }
+            LiteRoot().environmentObject(model).environmentObject(cloud).environmentObject(mesh).tint(Theme.accent)
+                .onAppear { model.bootstrap(); cloud.start(model); mesh.start(model) }
         }
     }
 }

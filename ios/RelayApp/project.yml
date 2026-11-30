@@ -101,7 +101,26 @@ targets:
         NSLocationWhenInUseUsageDescription: "RELAY Lite shows this phone's position on the Network screen. Location stays on this phone."
         UIRequiredDeviceCapabilities:
           - bluetooth-le
+        UIBackgroundModes:
+          - bluetooth-central
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.relay.reference.RelayLite
         DEVELOPMENT_TEAM: "R468B3M52S"
+schemes:
+  RelayApp:
+    build:
+      targets:
+        RelayApp: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  RelayLite:
+    build:
+      targets:
+        RelayLite: all
+    run:
+      config: Debug
+    archive:
+      config: Release
