@@ -7,7 +7,7 @@
 #define RELAY_STORAGE_H
 #include "relay_types.h"
 
-#define RELAY_STORE_MAX_OBJECTS 48
+#define RELAY_STORE_MAX_OBJECTS 96
 #define RELAY_STORE_MAX_KV 12
 #define RELAY_STORE_MAX_CHUNKS 64
 #define RELAY_KV_KEYLEN 12
