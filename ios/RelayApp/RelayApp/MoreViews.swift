@@ -181,10 +181,8 @@ struct EvidencePage: View {
                             Text("\(DemoContract.predicateNames[e.predicate] ?? "Item \(e.predicate)"): \(e.value)").font(.system(size: 15, weight: .semibold)).foregroundColor(Theme.textPrimary)
                             Spacer(); Pill(text: e.confirmation == .candidate ? "Suggestion" : e.confirmation == .confirmed ? "Confirmed" : "Seen on site", tint: e.confirmation == .candidate ? Theme.attention : Theme.signal)
                         }
-                        HStack(spacing: 8) {
-                            Pill(text: e.admitted ? "Counts" : (e.note.isEmpty ? "Does not count yet" : e.note), icon: e.admitted ? "checkmark" : "minus", tint: e.admitted ? Theme.supported : Theme.info)
-                            Text("\(e.mine ? "from this phone" : "received from a team device") · \(e.id.hex.prefix(8).uppercased())").font(.system(size: 12)).foregroundColor(Theme.textMuted)
-                        }
+                        Pill(text: e.admitted ? "Counts toward the check" : friendlyReason(e.note), icon: e.admitted ? "checkmark" : "minus", tint: e.admitted ? Theme.supported : Theme.info)
+                        Text("\(e.mine ? "From this phone" : "Received from a team device") · \(e.id.hex.prefix(8).uppercased())").font(.system(size: 12)).foregroundColor(Theme.textMuted)
                         HStack {
                             if e.confirmation == .candidate && e.mine { Button("Confirm") { model.validateCandidate(e.id) }.buttonStyle(SecondaryButtonStyle()) }
                             Button("Withdraw") { model.invalidate(e.id) }.buttonStyle(SecondaryButtonStyle())
@@ -195,6 +193,18 @@ struct EvidencePage: View {
             Text("AI: \(model.infra.ai). AI suggestions never count by themselves. A person must confirm each one first.").font(.system(size: 12)).foregroundColor(Theme.textMuted).padding(.horizontal, 4)
         }
     }
+}
+
+/// Core rejection reasons -> plain words.
+func friendlyReason(_ r: String) -> String {
+    let l = r.lowercased()
+    if r.isEmpty { return "Does not count yet" }
+    if l.contains("candidate") { return "A suggestion. It counts once you confirm it." }
+    if l.contains("invalidated") || l.contains("retract") { return "Withdrawn" }
+    if l.contains("fresh") || l.contains("stale") || l.contains("expired") { return "Too old to count" }
+    if l.contains("source") || l.contains("role") || l.contains("authori") { return "The sender is not allowed to report this" }
+    if l.contains("audience") { return "Not addressed to this device" }
+    return "Does not count yet"
 }
 
 // MARK: - Messages

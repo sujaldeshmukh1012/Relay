@@ -196,6 +196,12 @@ Glossary (UI only; protocol/Lab/spec names unchanged): Mission -> Site check; Ev
 - [ ] demo script / submission text use the new wording
 - [ ] Rebuild + flash + user re-run in Xcode; commit
 
+### T12 [~] (a) Field reports row UI bug, (b) push, (c) RELAY LITE app (user 2026-11-30 ~15:20)
+(a) Screenshot: saved-report row shows raw core text "CANDIDATE evidence is never admissible" in a pill and the "from this phone . ID" text squeezed into a narrow column. Fix: friendly reason text + vertical layout. (b) then push main.
+(c) NEW lite app, new bundle (org.relay.reference.RelayLite), same RelayCore. Features requested: 1) Broadcast messaging, 2) Direct messaging, 3) two modes Admin and General: admin can send IMPORTANT information over the multi-device mesh. FALLBACK when the mesh is not sufficient: mesh starts -> no other device available -> push messages to a cloud database -> devices that are far away but online fetch everything -> they propagate it over their local (Bluetooth) network to devices that have no internet.
+Design decisions (to confirm if time): messages are the existing signed `message` objects (ASCII <= 1024 B); direct = audience-limited to the recipient device id; broadcast = no audience; admin alert = message body carries an ALERT marker and is shown as OFFICIAL only if the sender's team credential has the approver role (else "Unverified sender"), mode switch is a local UI mode (honest note: real enforcement is by credential role); cloud = Firestore REST (project relay-mesh) collection of signed records, treated as an untrusted transport (signatures + team trust are verified on ingest, exactly like Bluetooth); the cloud step is automatic: no connected peer for N s and internet -> push; online devices pull and the normal Bluetooth sessions pass items onward. NEEDS USER: enable Firestore in the Firebase console (test-mode rules for the demo).
+- [ ] (a) fix + build  [ ] (b) commit + push  [ ] (c) lite app target + views + cloud sync + build + commit
+
 ### T2 [ ] Verify display touch + orientation (user to answer)
 ### T3 [ ] BLE advertising/GATT check with nRF Connect (user, 5 characteristics, UUID 7e1a0001-6d4b-4c52-8f21-52454c415931)
 ### T4 [ ] iPhone <-> ESP32 physical session (scenario core/conformance/scenarios/ios-android-esp32.md, steps 1-12 without Android)
