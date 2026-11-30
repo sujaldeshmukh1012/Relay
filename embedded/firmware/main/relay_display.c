@@ -11,6 +11,7 @@
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
 #include "driver/gpio.h"
+#include "driver/ledc.h"
 #include "driver/spi_master.h"
 #include "driver/i2c_master.h"
 #include "esp_lcd_panel_io.h"
@@ -43,6 +44,18 @@ static lv_display_t *s_disp;
 
 void relay_ui_start(void);   /* relay_ui.c, called from the LVGL task */
 
+/* ---- power: backlight PWM, dim, panel sleep, wake ---- */
+#define DIM_AFTER_MS 20000
+#define SLEEP_AFTER_MS 45000
+static bool s_sleeping, s_dimmed, s_swallow;
+static uint16_t s_alert_seen;
+static void bl_set(int pct) {
+  static bool init; if (!init) {
+    ledc_timer_config_t t = { .speed_mode = LEDC_LOW_SPEED_MODE, .duty_resolution = LEDC_TIMER_8_BIT, .timer_num = LEDC_TIMER_0, .freq_hz = 2000, .clk_cfg = LEDC_AUTO_CLK }; ledc_timer_config(&t);
+    ledc_channel_config_t c = { .gpio_num = PIN_BL, .speed_mode = LEDC_LOW_SPEED_MODE, .channel = LEDC_CHANNEL_0, .timer_sel = LEDC_TIMER_0, .duty = 0, .hpoint = 0 }; ledc_channel_config(&c); init = true;
+  }
+  ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, (uint32_t)(pct * 255 / 100)); ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+}
 static void cmd(uint8_t c, const uint8_t *d, size_t n) { esp_lcd_panel_io_tx_param(s_io, c, d, n); }
 #define CMD(c, ...) do { const uint8_t _d[] = { __VA_ARGS__ }; cmd(c, _d, sizeof _d); } while (0)
 #define CMD0(c) cmd(c, NULL, 0)
@@ -103,13 +116,23 @@ static void touch_read_cb(lv_indev_t *i, lv_indev_data_t *data) {
     down_n = 0;
     if (pressed && ++up_n >= TOUCH_RELEASE_CONFIRM) { pressed = false; up_n = 0; }
   }
+  if (s_swallow) { if (!pressed && !raw) s_swallow = false; data->state = LV_INDEV_STATE_RELEASED; data->point.x = lx; data->point.y = ly; return; }   /* the touch that woke the screen is not a button press */
   data->point.x = lx; data->point.y = ly; data->state = pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 static uint32_t tick_cb(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 
+static bool touch_down_raw(void) { uint8_t reg = 0x02, b[5]; return s_tp && i2c_master_transmit_receive(s_tp, &reg, 1, b, sizeof b, 10) == ESP_OK && (b[0] & 0x0F) > 0; }
+void relay_display_sleep(void) { if (s_sleeping) return; s_sleeping = true; bl_set(0); CMD0(0x28); CMD0(0x10); }
+static void display_wake(void) {
+  if (!s_sleeping && !s_dimmed) return;
+  if (s_sleeping) { CMD0(0x11); vTaskDelay(pdMS_TO_TICKS(120)); CMD0(0x29); s_swallow = true; lv_obj_invalidate(lv_screen_active()); }
+  s_sleeping = false; s_dimmed = false; bl_set(100); lv_display_trigger_activity(s_disp);
+}
+void relay_display_wake(void) { display_wake(); }
+bool relay_display_sleeping(void) { return s_sleeping; }
+
 static void display_task(void *arg) {
   /* backlight on */
-  gpio_config_t bl = { .pin_bit_mask = 1ULL << PIN_BL, .mode = GPIO_MODE_OUTPUT }; gpio_config(&bl);
   /* SPI + panel IO */
   spi_bus_config_t bus = { .mosi_io_num = PIN_MOSI, .miso_io_num = -1, .sclk_io_num = PIN_SCK, .quadwp_io_num = -1, .quadhd_io_num = -1,
                            .max_transfer_sz = LCD_W * BUF_LINES * 2 + 8 };
@@ -118,7 +141,7 @@ static void display_task(void *arg) {
                                        .trans_queue_depth = 4, .lcd_cmd_bits = 8, .lcd_param_bits = 8 };
   if (esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST, &io, &s_io) != ESP_OK) { ESP_LOGE(TAG, "panel io failed"); vTaskDelete(NULL); }
   st7796_init();
-  gpio_set_level(PIN_BL, 1);
+  bl_set(100);
   /* touch (optional: UI still draws if it is absent) */
   i2c_master_bus_handle_t bus_i2c; i2c_master_bus_config_t ic = { .i2c_port = I2C_NUM_0, .sda_io_num = PIN_TP_SDA, .scl_io_num = PIN_TP_SCL,
     .clk_source = I2C_CLK_SRC_DEFAULT, .glitch_ignore_cnt = 7, .flags.enable_internal_pullup = true };
@@ -142,7 +165,20 @@ static void display_task(void *arg) {
   lv_indev_t *ind = lv_indev_create(); lv_indev_set_type(ind, LV_INDEV_TYPE_POINTER); lv_indev_set_read_cb(ind, touch_read_cb); lv_indev_set_scroll_limit(ind, 12);
   relay_ui_start();
   ESP_LOGI(TAG, "display up (touch %s)", s_tp ? "present" : "absent");
-  for (;;) { uint32_t ms = lv_timer_handler(); vTaskDelay(pdMS_TO_TICKS(ms < 5 ? 5 : ms > 30 ? 30 : ms)); }
+  for (;;) {
+    relay_status_t st; relay_status_get(&st);
+    if (s_sleeping) {                                   /* asleep: no drawing, poll for a touch or a new alert */
+      if (touch_down_raw() || st.n_alert > s_alert_seen) { s_alert_seen = st.n_alert; display_wake(); }
+      vTaskDelay(pdMS_TO_TICKS(150)); continue;
+    }
+    if (st.n_alert > s_alert_seen) { s_alert_seen = st.n_alert; display_wake(); }   /* a new alert lights the screen */
+    s_alert_seen = st.n_alert;
+    uint32_t idle = lv_display_get_inactive_time(s_disp);
+    if (idle > SLEEP_AFTER_MS) { relay_display_sleep(); continue; }
+    if (idle > DIM_AFTER_MS && !s_dimmed) { s_dimmed = true; bl_set(15); }
+    else if (idle <= DIM_AFTER_MS && s_dimmed) { s_dimmed = false; bl_set(100); }
+    uint32_t ms = lv_timer_handler(); vTaskDelay(pdMS_TO_TICKS(ms < 5 ? 5 : ms > 30 ? 30 : ms));
+  }
 }
 void relay_display_start(void) { xTaskCreate(display_task, "relay_display", 8192, NULL, 2, NULL); }
 #else

@@ -42,7 +42,10 @@ void relay_status_publish(relay_node *n, uint8_t session_state, bool connected, 
 void relay_status_set_link(bool has_peer, const uint8_t peer_id[32], bool rssi_ok, int rssi, uint16_t att);
 void relay_status_get(relay_status_t *out);       /* thread-safe copy, with latest verdicts applied */
 void relay_status_set_verdict(const uint8_t oid[32], uint8_t state);
-void relay_display_start(void);                   /* LCD + touch + LVGL task; returns immediately */
+void relay_display_start(void);
+void relay_display_sleep(void);      /* screen off (radio keeps running); a touch or a new alert wakes it */
+void relay_display_wake(void);
+bool relay_display_sleeping(void);                   /* LCD + touch + LVGL task; returns immediately */
 void relay_status_view_start(void);               /* alias kept for main.c */
 #ifdef __cplusplus
 }
