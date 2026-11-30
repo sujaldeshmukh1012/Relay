@@ -61,7 +61,9 @@ final class AIService: ObservableObject {
 
     init() {
         projectID = UserDefaults.standard.string(forKey: "relay.ai.project") ?? ""
-        model = UserDefaults.standard.string(forKey: "relay.ai.model") ?? "gemini-2.5-flash"
+        var m = UserDefaults.standard.string(forKey: "relay.ai.model") ?? "gemini-3-flash-preview"
+        if ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-3.8-flash"].contains(m) { m = "gemini-3-flash-preview" }   // retired or overloaded for this project
+        model = m
         apiKey = KeychainStore.get(account: "firebase-api-key")
         appCheckToken = KeychainStore.get(account: "appcheck-debug-token")
         loadBundledConfig()
@@ -168,7 +170,9 @@ final class AIService: ObservableObject {
             let b = o["value_bool"] as? Bool, i = (o["value_int"] as? NSNumber)?.intValue
             if p == 1 && i == nil { return nil }
             if p != 1 && b == nil { return nil }
-            return AIObservation(predicate: p, boolValue: b, intValue: i, confidence: (o["confidence"] as? String) ?? "low", rationale: (o["rationale"] as? String) ?? "")
+            let raw = (o["confidence"] as? String) ?? "low"
+            let conf: String = { if let d = Double(raw) { return d >= 0.85 ? "high" : d >= 0.6 ? "medium" : "low" }; return ["high", "medium", "low"].contains(raw.lowercased()) ? raw.lowercased() : "low" }()
+            return AIObservation(predicate: p, boolValue: b, intValue: i, confidence: conf, rationale: (o["rationale"] as? String) ?? "")
         }
     }
 }
