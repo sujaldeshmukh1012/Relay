@@ -8,27 +8,37 @@
 
 /* Begin PBXBuildFile section */
 		058E5C93D2FD193B9CC85DD8 /* RelayFabric in Frameworks */ = {isa = PBXBuildFile; productRef = 763A2E21A72628DA657DEE13 /* RelayFabric */; };
+		0BBC8F6C11AC2F5773F1D139 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B984D6CB45497B87E159108 /* Theme.swift */; };
 		142F2DCE3B35BDEBCC6353B3 /* RelayProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = ACCC4DA31413EB17CADBE368 /* RelayProtocol */; };
+		1DA8A10EF1A0CF08E9ED0414 /* MeshView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49D00173FC0CFE9F90126E4E /* MeshView.swift */; };
 		25A1D67F685261374046A1CB /* registry in Resources */ = {isa = PBXBuildFile; fileRef = 021CEEC115A213ACA177E674 /* registry */; };
 		439A64479DB9515F1370483C /* RelayStore in Frameworks */ = {isa = PBXBuildFile; productRef = 7209CE0A28B5750DEF285AF9 /* RelayStore */; };
 		4571A9694212848ECA168971 /* RelayConformance in Frameworks */ = {isa = PBXBuildFile; productRef = 2A0F24F53DC963781B989A14 /* RelayConformance */; };
 		5DBB9A96984026F5B3457234 /* vectors in Resources */ = {isa = PBXBuildFile; fileRef = 350083F78A13403973E9C9D8 /* vectors */; };
 		5FC42C568ABA207164EF9D00 /* RelayKit in Frameworks */ = {isa = PBXBuildFile; productRef = 03036E297CA8228782663BE8 /* RelayKit */; };
 		6415F15D6B80FA716BD2C5AD /* RelayBLE in Frameworks */ = {isa = PBXBuildFile; productRef = 6F3F9D6C2C51141A8C352391 /* RelayBLE */; };
+		79523417F1BDC6AE8868641A /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A83A5FA00FEFAE6C1BB24A48 /* HomeView.swift */; };
 		7D5792B28DCC9BF1719BCB8A /* RelayProsp in Frameworks */ = {isa = PBXBuildFile; productRef = 963439677EFE50AF33F41259 /* RelayProsp */; };
-		B859D597221BD952B5A82984 /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA1C77CFD2A4164D78861B3F /* Views.swift */; };
+		B74238F90553958CC0029CBF /* Telemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7958C35229345A77ED9F711F /* Telemetry.swift */; };
 		D35CC170DCAD9BDD0F5D820E /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE28C7E2988B5A5DE17E2E83 /* AppModel.swift */; };
+		D4664E7ECC5765A4BC589102 /* MoreViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD56FF088E27BACD6B11A0F5 /* MoreViews.swift */; };
+		F2D1825164DD059F2E4E0FD4 /* MeshStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E367F26AD1C7D8C016CC8A87 /* MeshStore.swift */; };
 		F592040D724C4AE09A425ADE /* RelayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E98E4706715896511EA163AF /* RelayApp.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		021CEEC115A213ACA177E674 /* registry */ = {isa = PBXFileReference; lastKnownFileType = folder; name = registry; path = ../../core/registry; sourceTree = SOURCE_ROOT; };
 		2040A4CFEBDE449DB762BD21 /* RelayApp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RelayApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2B984D6CB45497B87E159108 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		350083F78A13403973E9C9D8 /* vectors */ = {isa = PBXFileReference; lastKnownFileType = folder; name = vectors; path = ../../core/conformance/vectors; sourceTree = SOURCE_ROOT; };
+		49D00173FC0CFE9F90126E4E /* MeshView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshView.swift; sourceTree = "<group>"; };
+		7958C35229345A77ED9F711F /* Telemetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Telemetry.swift; sourceTree = "<group>"; };
 		8CB61BA72F535E84AAB8D278 /* RelayCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = RelayCore; path = ../RelayCore; sourceTree = SOURCE_ROOT; };
-		CA1C77CFD2A4164D78861B3F /* Views.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views.swift; sourceTree = "<group>"; };
+		A83A5FA00FEFAE6C1BB24A48 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		BD56FF088E27BACD6B11A0F5 /* MoreViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoreViews.swift; sourceTree = "<group>"; };
 		CE28C7E2988B5A5DE17E2E83 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		D5768990405D709B30A1C922 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		E367F26AD1C7D8C016CC8A87 /* MeshStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshStore.swift; sourceTree = "<group>"; };
 		E98E4706715896511EA163AF /* RelayApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayApp.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -89,9 +99,14 @@
 			isa = PBXGroup;
 			children = (
 				CE28C7E2988B5A5DE17E2E83 /* AppModel.swift */,
+				A83A5FA00FEFAE6C1BB24A48 /* HomeView.swift */,
 				D5768990405D709B30A1C922 /* Info.plist */,
+				E367F26AD1C7D8C016CC8A87 /* MeshStore.swift */,
+				49D00173FC0CFE9F90126E4E /* MeshView.swift */,
+				BD56FF088E27BACD6B11A0F5 /* MoreViews.swift */,
 				E98E4706715896511EA163AF /* RelayApp.swift */,
-				CA1C77CFD2A4164D78861B3F /* Views.swift */,
+				7958C35229345A77ED9F711F /* Telemetry.swift */,
+				2B984D6CB45497B87E159108 /* Theme.swift */,
 			);
 			path = RelayApp;
 			sourceTree = "<group>";
@@ -152,7 +167,7 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					000137DC929FF725ACFA9BFD = {
-						DevelopmentTeam = "";
+						DevelopmentTeam = R468B3M52S;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -197,8 +212,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				D35CC170DCAD9BDD0F5D820E /* AppModel.swift in Sources */,
+				79523417F1BDC6AE8868641A /* HomeView.swift in Sources */,
+				F2D1825164DD059F2E4E0FD4 /* MeshStore.swift in Sources */,
+				1DA8A10EF1A0CF08E9ED0414 /* MeshView.swift in Sources */,
+				D4664E7ECC5765A4BC589102 /* MoreViews.swift in Sources */,
 				F592040D724C4AE09A425ADE /* RelayApp.swift in Sources */,
-				B859D597221BD952B5A82984 /* Views.swift in Sources */,
+				B74238F90553958CC0029CBF /* Telemetry.swift in Sources */,
+				0BBC8F6C11AC2F5773F1D139 /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -242,7 +262,7 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = R468B3M52S;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -334,7 +354,7 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = R468B3M52S;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;

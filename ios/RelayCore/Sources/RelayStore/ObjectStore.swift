@@ -175,8 +175,10 @@ public final class ObjectStore: @unchecked Sendable {
     }
 
     /// Entries offered in INVENTORY: complete, unexpired objects of durable types. Policy filter applied by caller.
-    public func inventory(types: Set<UInt16>? = nil, nowEpoch: UInt64?) -> [InventoryEntry] {
+    /// `workspace`: when set, only objects of that workspace are offered (an inventory is scoped to the session's workspace).
+    public func inventory(types: Set<UInt16>? = nil, nowEpoch: UInt64?, workspace: Data? = nil) -> [InventoryEntry] {
         infos().filter { i in
+            if let w = workspace, i.workspace != w { return false }
             guard i.status == .complete, !(MessageType(rawValue: i.type)?.isSessionControl ?? true) else { return false }
             if let t = types, !t.contains(i.type) { return false }
             if let e = i.expires, e.kind == EpochKind.workspaceEpoch.rawValue, let n = nowEpoch, n > e.value { return false }

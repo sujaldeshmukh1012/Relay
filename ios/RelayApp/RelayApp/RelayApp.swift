@@ -8,6 +8,7 @@ struct RelayApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(model)
+                .tint(Theme.accent)
                 .onAppear { model.bootstrap() }
         }
     }
@@ -15,14 +16,18 @@ struct RelayApp: App {
 
 struct RootView: View {
     @EnvironmentObject var model: AppModel
+    init() {
+        let a = UITabBarAppearance(); a.configureWithOpaqueBackground()
+        a.backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x182234) : UIColor(hex: 0xFFFFFF) }
+        UITabBar.appearance().standardAppearance = a; UITabBar.appearance().scrollEdgeAppearance = a
+    }
     var body: some View {
         TabView {
-            InfrastructureView().tabItem { Label("Infrastructure", systemImage: "server.rack") }
-            NearbyView().tabItem { Label("Nearby", systemImage: "dot.radiowaves.left.and.right") }
-            CommunicationView().tabItem { Label("Messages", systemImage: "bubble.left.and.bubble.right") }
+            HomeView().tabItem { Label("Home", systemImage: "house.fill") }
+            MeshView().tabItem { Label("Mesh", systemImage: "point.3.connected.trianglepath.dotted") }
             MissionsView().tabItem { Label("Missions", systemImage: "checklist") }
-            EvidenceView().tabItem { Label("Evidence", systemImage: "square.and.pencil") }
-            DiagnosticsView().tabItem { Label("Diagnostics", systemImage: "stethoscope") }
+            CommunicationView().tabItem { Label("Messages", systemImage: "bubble.left.and.bubble.right.fill") }
+            MoreView().tabItem { Label("More", systemImage: "ellipsis.circle.fill") }
         }
     }
 }

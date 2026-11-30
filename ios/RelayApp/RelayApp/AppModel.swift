@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import Network
 import CoreBluetooth
 import RelayProtocol
@@ -73,6 +74,16 @@ final class AppModel: ObservableObject {
     @Published var banner: String?
     @Published var storageAuditLines: [String] = []
 
+    // UI-facing live data (real readings only)
+    let telemetry = DeviceTelemetry()
+    let mesh = MeshStore()
+    @Published var activity: [ActivityItem] = []
+    @Published var connectedBLE: String?
+    @Published var lastSyncAt: Date?
+    private var sessionRecorded = false
+    private var meshObserver: AnyCancellable?
+    private var telemetryObserver: AnyCancellable?
+
     let central = RelayBLECentral(queue: .main)
     private let probe = IOSProbe()
     private(set) var manager: InfrastructureManager!
@@ -81,7 +92,17 @@ final class AppModel: ObservableObject {
     private var tickTimer: Timer?
     private var started = false
 
-    init() { probe.model = self }
+    init() {
+        probe.model = self
+        // forward child changes so views observing the model redraw when mesh/telemetry data changes
+        meshObserver = mesh.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        telemetryObserver = telemetry.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+    }
+
+    func note(_ text: String, icon: String = "circle.fill", tone: ActivityTone = .neutral) {
+        activity.insert(ActivityItem(time: Date(), icon: icon, text: text, tone: tone), at: 0)
+        if activity.count > 60 { activity.removeLast(activity.count - 60) }
+    }
 
     // MARK: lifecycle
 
@@ -96,7 +117,11 @@ final class AppModel: ObservableObject {
         manager = InfrastructureManager(identityStore: ids, storePath: dir.appendingPathComponent("relay.sqlite").path, probe: probe)
         manager.onChange = { [weak self] s in DispatchQueue.main.async { self?.infra = s } }
         central.onBluetoothState = { [weak self] _ in self?.probesChanged() }
-        central.onPeersChanged = { [weak self] p in self?.peers = p }
+        central.onPeersChanged = { [weak self] p in
+            guard let self else { return }
+            self.peers = p
+            for d in p { self.mesh.noteAdvert(uuid: d.id.uuidString, name: d.name, rssi: d.rssi, tempID: d.hint?.temporaryIDPrefix.hex, caps: d.hint?.capabilityLow16, at: d.lastSeen) }
+        }
         central.onLinkState = { [weak self] s in self?.linkState = s.rawValue }
         runInit()
         tickTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in self?.tick() }
@@ -133,6 +158,8 @@ final class AppModel: ObservableObject {
         guard node?.trust != nil else { banner = "Import workspace trust first (Infrastructure tab)."; return }
         central.onReady = { [weak self] in self?.startSession() }
         log("connecting \(p.id.uuidString.prefix(8))")
+        connectedBLE = p.id.uuidString; sessionRecorded = false; mesh.noteSessionStart(uuid: p.id.uuidString)
+        note("Connecting to nearby device \(p.id.uuidString.prefix(4))…", icon: "link", tone: .signal)
         central.connect(peerID: p.id)
     }
 
@@ -157,13 +184,19 @@ final class AppModel: ObservableObject {
         case .stateChanged(let st): log("session -> \(st)")
         case .peerAuthenticated(let id, let epoch):
             connectedPeerID = id.hex; connectedPeerTrusted = true; log("peer authenticated \(id.hex.prefix(12)) policy epoch \(epoch)")
+            if let u = connectedBLE { mesh.noteAuthenticated(uuid: u, deviceID: id.hex, roles: node?.trust?.members[id]?.roles) }
+            note("Verified device \(id.hex.prefix(8).uppercased()) is a trusted workspace member", icon: "checkmark.seal.fill", tone: .ok)
         case .incompatible(let why): log("INCOMPATIBLE: \(why)"); banner = "Peer incompatible: \(why)"
         case .objectStored(let id, let t, _): log("stored \(id.hex.prefix(12)) type \(t) (durable) -> DURABLY_STORED ack sent")
+            lastSyncAt = Date(); note("Received and saved a \(Self.typeName(t)) (\(id.hex.prefix(6)))", icon: "tray.and.arrow.down.fill", tone: .ok)
         case .relayAck(let id): log("relay ACK for \(id.hex.prefix(12)) (NOT destination delivery)")
+            lastSyncAt = Date(); note("A nearby device saved object \(id.hex.prefix(6)) (stored, not yet delivered to its destination)", icon: "arrow.up.circle.fill", tone: .signal)
         case .destinationAck(let id): log("destination ACK for \(id.hex.prefix(12))")
         case .objectRejected(let id, let c): log("rejected \(id.hex.prefix(12)): \(c.symbol)")
+            note("Object \(id.hex.prefix(6)) was refused (\(c.symbol))", icon: "xmark.octagon.fill", tone: .bad)
         case .error(let err): log("error \(err)")
         case .closed(let r): log("session closed (reason \(r))"); connectedPeerTrusted = false
+            recordSessionEnd(reason: r)
         case .frameDropped(let err): log("frame dropped: \(err.code.symbol)")
         default: break
         }
@@ -174,11 +207,33 @@ final class AppModel: ObservableObject {
         refresh()
     }
 
+    private func recordSessionEnd(reason: UInt16?) {
+        guard !sessionRecorded, let u = connectedBLE, let s = session else { return }
+        sessionRecorded = true
+        let st = s.stats
+        mesh.noteSessionEnd(uuid: u, sent: st.controlBytesSent + st.dataBytesSent + st.statusBytesSent, received: st.controlBytesReceived + st.dataBytesReceived + st.statusBytesReceived,
+                            objSent: st.objectsSent, objStored: st.objectsStored, objRejected: st.objectsRejected, reason: reason)
+        note("Session ended: \(st.objectsSent) object(s) sent, \(st.objectsStored) received", icon: "link.badge.plus", tone: .neutral)
+    }
+
+    static func typeName(_ t: UInt16) -> String {
+        switch t {
+        case MessageType.missionContract.rawValue: return "mission"
+        case MessageType.evidenceAtom.rawValue: return "evidence record"
+        case MessageType.message.rawValue: return "message"
+        case MessageType.workspaceUpdate.rawValue: return "workspace update"
+        case MessageType.proofCapsule.rawValue: return "proof capsule"
+        case MessageType.verificationResult.rawValue: return "verification result"
+        default: return "object (type \(t))"
+        }
+    }
+
     // MARK: derived state
 
     func refresh() {
         guard let node, let t = node.trust else { return }
         let me = node.deviceID
+        for (id, m) in t.members where id != me { mesh.noteMember(deviceID: id.hex, roles: m.roles) }
         let tstates = node.store.transferStates()
         func status(_ id: Data) -> String {
             let mine = tstates.filter { $0.object == id }
@@ -331,8 +386,6 @@ final class AppModel: ObservableObject {
         } catch { banner = "Import failed: \(error)" }
     }
 
-    func setEpoch(_ e: UInt64) { try? node?.setWorkspaceEpoch(e); refresh() }
-
     // MARK: diagnostics
 
     func runConformance() {
@@ -357,4 +410,41 @@ final class AppModel: ObservableObject {
             simulatedReport = "SIMULATED TRANSPORT (not BLE): states \(sa.state)/\(sb.state); A stored \(sa.stats.objectsStored), B stored \(sb.stats.objectsStored); ATT 23; values sent \(pair.valuesSent), bytes \(pair.bytesSent); frames \(sa.stats.framesSent + sb.stats.framesSent); retransmitted \(sa.stats.retransmittedFrames + sb.stats.retransmittedFrames)"
         } catch { simulatedReport = "failed: \(error)" }
     }
+}
+
+
+// MARK: - UI support types
+
+enum ActivityTone { case neutral, signal, ok, warn, bad }
+struct ActivityItem: Identifiable { let id = UUID(); let time: Date; let icon: String; let text: String; let tone: ActivityTone }
+
+extension SessionState {
+    /// Plain-language description of the link state (protocol names stay in Diagnostics).
+    var friendly: (title: String, detail: String) {
+        switch self {
+        case .disconnected: return ("Not linked", "No active connection.")
+        case .connected: return ("Link open", "Bluetooth link established, introducing devices.")
+        case .helloExchanged, .versionSelected: return ("Introducing devices", "Agreeing on a protocol version.")
+        case .authenticating: return ("Verifying identity", "Each device proves its key to the other.")
+        case .authenticated, .authorized: return ("Trusted", "Both devices belong to this workspace.")
+        case .capabilitiesExchanged, .limitsSelected: return ("Agreeing limits", "Comparing what each device can handle.")
+        case .inventoryExchanged: return ("Comparing contents", "Working out which objects each side is missing.")
+        case .transferring: return ("Exchanging objects", "Signed objects are moving over Bluetooth.")
+        case .closing, .closed: return ("Session ended", "The link was closed.")
+        }
+    }
+    /// 0...5 progress through link -> identity -> trust -> limits -> contents -> exchange.
+    var stage: Int {
+        switch self {
+        case .disconnected: return -1
+        case .connected, .helloExchanged, .versionSelected: return 0
+        case .authenticating: return 1
+        case .authenticated, .authorized: return 2
+        case .capabilitiesExchanged, .limitsSelected: return 3
+        case .inventoryExchanged: return 4
+        case .transferring: return 5
+        case .closing, .closed: return -1
+        }
+    }
+    var isLive: Bool { stage >= 0 }
 }

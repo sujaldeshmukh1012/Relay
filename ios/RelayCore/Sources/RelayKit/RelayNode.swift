@@ -416,7 +416,7 @@ public final class NodeRepository: SessionRepository {
     public init(node: RelayNode) { self.node = node }
 
     /// 14.6: audience restricts who may apply/display, not who may carry; every authenticated workspace member may be offered the object.
-    public func inventory(for peer: PeerContext) throws -> [InventoryEntry] { node.store.inventory(nowEpoch: node.trust?.currentEpoch) }
+    public func inventory(for peer: PeerContext) throws -> [InventoryEntry] { node.store.inventory(nowEpoch: node.trust?.currentEpoch, workspace: node.trust?.workspaceID) }
     public func record(for id: Data) throws -> Data? { node.store.record(for: id) }
     public func contains(_ id: Data) -> Bool { node.store.contains(id) }
     public func accept(record: Data, expectedObjectID: Data, from peer: PeerContext) throws -> AcceptOutcome {

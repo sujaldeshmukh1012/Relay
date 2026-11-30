@@ -11,7 +11,7 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
     # Set DEVELOPMENT_TEAM to your own (free) team to run on a device; the simulator build needs no signing.
-    DEVELOPMENT_TEAM: ""
+    DEVELOPMENT_TEAM: "R468B3M52S"
 packages:
   RelayCore:
     path: ../RelayCore
@@ -53,5 +53,6 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         NSBluetoothAlwaysUsageDescription: "RELAY uses Bluetooth to exchange signed objects with nearby RELAY devices. No data leaves the local link."
+        NSLocationWhenInUseUsageDescription: "RELAY shows this phone's position on the Home screen. Location stays on this phone and is never added to evidence or sent to other devices."
         UIRequiredDeviceCapabilities:
           - bluetooth-le
