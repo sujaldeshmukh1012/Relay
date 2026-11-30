@@ -35,7 +35,7 @@
 #define C_DANGER 0xB2263A
 #define C_INFO 0x46536A
 
-enum { SCR_HOME, SCR_MISSIONS, SCR_LINK, SCR_DEVICE, SCR_WORKSPACE };
+enum { SCR_HOME, SCR_MISSIONS, SCR_LINK, SCR_DEVICE, SCR_WORKSPACE, SCR_MESSAGES };
 static int s_scr = SCR_HOME;
 static relay_status_t s_prev; static bool s_have_prev; static int s_prev_scr = -1; static int64_t s_last_render_us;
 static lv_obj_t *s_root;
@@ -187,6 +187,22 @@ static void tile(lv_obj_t *row, const char *icon, uint32_t tint, const char *val
   lv_obj_t *l = lv_label_create(t); lv_label_set_text(l, lab); lv_obj_set_style_text_font(l, &lv_font_montserrat_12, 0); lv_obj_set_style_text_color(l, lv_color_hex(C_TEXT2), 0); lv_obj_align(l, LV_ALIGN_BOTTOM_LEFT, 0, 0);
 }
 
+/* message row: caption (colored, 12) over the message text (14, wraps) */
+static void msg_row(lv_obj_t *g, const char *cap, uint32_t ccol, const char *text, bool last) {
+  lv_obj_t *r = lv_obj_create(g); lv_obj_remove_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_width(r, LV_PCT(100)); lv_obj_set_height(r, LV_SIZE_CONTENT); lv_obj_set_style_min_height(r, 48, 0);
+  lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0); lv_obj_set_style_radius(r, 0, 0);
+  lv_obj_set_style_border_width(r, last ? 0 : 1, 0); lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0); lv_obj_set_style_border_color(r, lv_color_hex(C_DIVIDER), 0);
+  lv_obj_set_style_pad_hor(r, 12, 0); lv_obj_set_style_pad_ver(r, 9, 0); lv_obj_set_flex_flow(r, LV_FLEX_FLOW_COLUMN); lv_obj_set_style_pad_row(r, 3, 0);
+  label(r, cap, &lv_font_montserrat_12, ccol); label(r, text, &lv_font_montserrat_14, C_TEXT);
+}
+static void msg_caption(char *o, size_t n, const relay_ui_msg *m) {
+  char id[12]; snprintf(id, sizeof id, "%02X%02X%02X", m->origin4[0], m->origin4[1], m->origin4[2]);
+  if (m->kind == 'A') snprintf(o, n, "%s - from %s", m->official ? "OFFICIAL ALERT" : "ALERT (sender not verified as admin)", m->mine ? "this device" : id);
+  else if (m->direct) snprintf(o, n, "Direct message to this device - from %s", id);
+  else snprintf(o, n, "Team message - from %s", m->mine ? "this device" : id);
+}
+
 /* ---------- screens ---------- */
 static void scr_home(const relay_status_t *s) {
   char title[40], sub[72], ws[20], up[24], a[16], tmp[32];
@@ -198,6 +214,13 @@ static void scr_home(const relay_status_t *s) {
   else { snprintf(title, sizeof title, "Not visible"); snprintf(sub, sizeof sub, "Phones cannot find this device right now."); }
   header("RELAY POCKET", title, sub, subcol, false);
   lv_obj_t *b = body(124, 32);
+  if (s->n_alert && s->n_msgs && s->msgs[0].kind == 'A') {
+    char cap[64]; msg_caption(cap, sizeof cap, &s->msgs[0]);
+    lv_obj_t *ag = group(b); lv_obj_set_style_border_color(ag, lv_color_hex(C_DANGER), 0); lv_obj_set_style_border_width(ag, 2, 0);
+    lv_obj_t *r = lv_obj_create(ag); plain(r); lv_obj_set_size(r, LV_PCT(100), LV_SIZE_CONTENT); lv_obj_set_style_pad_all(r, 12, 0); lv_obj_set_flex_flow(r, LV_FLEX_FLOW_COLUMN); lv_obj_set_style_pad_row(r, 4, 0);
+    label(r, LV_SYMBOL_BELL "  IMPORTANT ALERT", &lv_font_montserrat_14, C_DANGER); label(r, s->msgs[0].text, &lv_font_montserrat_16, C_TEXT); label(r, cap, &lv_font_montserrat_12, C_MUTED);
+    lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(r, go_cb, LV_EVENT_CLICKED, (void *)(intptr_t)SCR_MESSAGES);
+  }
   if (!s->provisioned || s->health != RELAY_IS_READY || (s->log_cap && s->log_used * 10 >= s->log_cap * 9)) {
     section(b, "Needs attention"); lv_obj_t *g = group(b);
     if (s->health != RELAY_IS_READY) nav_row(g, LV_SYMBOL_WARNING, C_DANGER, health_name(s->health), "Open Device for details", SCR_DEVICE, true);
@@ -221,6 +244,8 @@ static void scr_home(const relay_status_t *s) {
   snprintf(sub2, sizeof sub2, "%s", s->connected ? session_title(s->session_state) : s->advertising ? "Waiting for a phone" : "Not visible");
   snprintf(sub3, sizeof sub3, "Memory, heat and storage");
   nav_row(g, LV_SYMBOL_LIST, C_ACCENT, "Site checks", sub1, SCR_MISSIONS, false);
+  { char sm[48]; if (!s->n_msg) snprintf(sm, sizeof sm, "None yet"); else snprintf(sm, sizeof sm, "%u message%s, %u alert%s", (unsigned)s->n_msg, s->n_msg == 1 ? "" : "s", (unsigned)s->n_alert, s->n_alert == 1 ? "" : "s");
+    nav_row(g, LV_SYMBOL_ENVELOPE, s->n_alert ? C_DANGER : C_ACCENT, "Messages", sm, SCR_MESSAGES, false); }
   nav_row(g, LV_SYMBOL_BLUETOOTH, C_SIGNAL, "Connection", sub2, SCR_LINK, false);
   nav_row(g, LV_SYMBOL_SETTINGS, C_INFO, "This device", sub3, SCR_DEVICE, false);
   nav_row(g, LV_SYMBOL_OK, s->provisioned ? C_SUPPORTED : C_ATTENTION, "Team", s->provisioned ? "Who this device trusts" : "Not on a team yet", SCR_WORKSPACE, true);
@@ -239,6 +264,19 @@ static void scr_missions(const relay_status_t *s) {
     kv(g, cap, pri, col, mean, i == s->n_contracts - 1);
   }
   if (s->n_contract > s->n_contracts) { char t[48]; snprintf(t, sizeof t, "Showing %u of %u site checks.", (unsigned)s->n_contracts, (unsigned)s->n_contract); label(b, t, &lv_font_montserrat_12, C_MUTED); }
+}
+static void scr_messages(const relay_status_t *s) {
+  char sub[64]; snprintf(sub, sizeof sub, s->n_msg ? "%u carried, %u alert%s" : "Messages from team phones appear here.", (unsigned)s->n_msg, (unsigned)s->n_alert, s->n_alert == 1 ? "" : "s");
+  header(NULL, "Messages", sub, C_HERO_MUTED, true); lv_obj_t *b = body(84, 0);
+  if (!s->n_msgs) { empty_state(b, "No messages yet", "This beacon carries messages between team phones. They appear here when a phone shares them."); return; }
+  lv_obj_t *g = group(b);
+  for (int i = 0; i < s->n_msgs; i++) {
+    char cap[72]; msg_caption(cap, sizeof cap, &s->msgs[i]);
+    uint32_t col = s->msgs[i].kind == 'A' ? (s->msgs[i].official ? C_DANGER : C_ATTENTION) : s->msgs[i].direct ? C_ACCENT : C_SIGNAL;
+    msg_row(g, cap, col, s->msgs[i].text, i == s->n_msgs - 1);
+  }
+  if (s->n_msg > s->n_msgs) { char t[64]; snprintf(t, sizeof t, "Showing the newest %u of %u messages.", (unsigned)s->n_msgs, (unsigned)s->n_msg); label(b, t, &lv_font_montserrat_12, C_MUTED); }
+  if (s->n_direct_other) { char t[96]; snprintf(t, sizeof t, "%u direct message%s for other devices %s carried but not shown here.", (unsigned)s->n_direct_other, s->n_direct_other == 1 ? "" : "s", s->n_direct_other == 1 ? "is" : "are"); label(b, t, &lv_font_montserrat_12, C_MUTED); }
 }
 static void scr_link(const relay_status_t *s) {
   char sub[64]; snprintf(sub, sizeof sub, "%s", s->connected ? session_title(s->session_state) : s->advertising ? "Ready. Waiting for a phone to connect." : "Not visible to phones");
@@ -307,7 +345,7 @@ static void render(const relay_status_t *s) {
   if (s_body && s_prev_scr == s_scr) keep = (int16_t)lv_obj_get_scroll_y(s_body);
   s_body = NULL;
   lv_obj_clean(s_root);
-  switch (s_scr) { case SCR_MISSIONS: scr_missions(s); break; case SCR_LINK: scr_link(s); break; case SCR_DEVICE: scr_device(s); break; case SCR_WORKSPACE: scr_workspace(s); break; default: scr_home(s); }
+  switch (s_scr) { case SCR_MESSAGES: scr_messages(s); break; case SCR_MISSIONS: scr_missions(s); break; case SCR_LINK: scr_link(s); break; case SCR_DEVICE: scr_device(s); break; case SCR_WORKSPACE: scr_workspace(s); break; default: scr_home(s); }
   if (keep > 0 && s_body) lv_obj_scroll_to_y(s_body, keep, LV_ANIM_OFF);
   s_prev_scr = s_scr; s_last_render_us = esp_timer_get_time();
 }

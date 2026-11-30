@@ -34,3 +34,6 @@ CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 CONFIG_RELAY_LOG_PROTOCOL=y
 # Evaluating a contract re-verifies every stored evidence signature (software P-256): run at full speed.
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+# Contract checks run software P-256 for ~2-3 s on the worker core and starve its idle task; that is expected, not a hang.
+# CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1 is not set
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=15

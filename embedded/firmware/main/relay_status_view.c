@@ -6,6 +6,8 @@
 #include <string.h>
 
 static relay_status_t s_last;
+static uint8_t s_rec[RELAY_MAX_OBJECT_RECORD];
+static relay_ui_msg s_tmp[RELAY_STORE_MAX_OBJECTS];
 static struct { uint8_t id4[4]; uint8_t state; bool used; } s_verdict[RELAY_UI_MAX_CONTRACTS];
 static struct { bool has_peer; uint8_t peer8[8]; bool rssi_ok; int8_t rssi; uint16_t att; } s_link;
 static uint32_t s_prev_stored, s_last_stored_s;
@@ -55,6 +57,40 @@ void relay_status_publish(relay_node *n, uint8_t session_state, bool connected, 
       default: st.n_other++; break;
     }
   }
+  /* RELAY Lite messages (type 768, body "RL1|kind|epoch|text"): parse only, no signature work (verified when accepted). */
+  size_t nt = 0;
+  for (size_t i = 0; i < k && nt < RELAY_STORE_MAX_OBJECTS; i++) {
+    if (list[i]->type != RELAY_MT_MESSAGE) continue;
+    size_t rn = 0; uint8_t rid[32]; const uint8_t *cb; size_t cn; relay_cose c; relay_env e;
+    if (relay_store_read(&n->store, list[i]->oid, s_rec, sizeof s_rec, &rn) != 0 || relay_record_split(s_rec, rn, rid, &cb, &cn) != 0 ||
+        relay_cose_parse(cb, cn, &c) != 0 || relay_env_parse(c.payload, c.payload_n, &e) != 0) continue;
+    bool mine = !memcmp(e.origin, n->id.id, 32), direct = e.aud_n > 0;
+    if (direct && !mine) {
+      bool me = false; relay_cur a = e.aud;
+      for (size_t q = 0; q < e.aud_n; q++) { const uint8_t *p; size_t pn; if (!rc_bstr(&a, &p, &pn)) break; if (pn == 32 && !memcmp(p, n->id.id, 32)) me = true; }
+      if (!me) { st.n_direct_other++; continue; }
+    }
+    relay_cur f; const uint8_t *tp; size_t tn;
+    if (!rc_map_find(&e.payload, 1, &f) || !rc_tstr(&f, &tp, &tn)) continue;
+    relay_ui_msg *m = &s_tmp[nt]; memset(m, 0, sizeof *m); m->kind = 'B'; m->direct = direct; m->mine = mine; memcpy(m->origin4, e.origin, 4);
+    if (tn >= 7 && !memcmp(tp, "RL1|", 4) && tp[5] == '|') {
+      m->kind = (char)tp[4]; size_t q = 6; uint32_t ts = 0; while (q < tn && tp[q] >= '0' && tp[q] <= '9') ts = ts * 10 + (uint32_t)(tp[q++] - '0');
+      m->ts = ts; if (q < tn && tp[q] == '|') q++; tp += q; tn -= q;
+    }
+    size_t o = 0; for (size_t q = 0; q < tn && o < sizeof m->text - 1; q++) m->text[o++] = (tp[q] >= 0x20 && tp[q] <= 0x7e) ? (char)tp[q] : ' ';
+    uint32_t roles = 0; for (int q = 0; q < RELAY_MAX_MEMBERS; q++) if (n->trust.mem[q].used && !memcmp(n->trust.mem[q].id, e.origin, 32)) roles = n->trust.mem[q].roles;
+    m->official = (roles & 0x08) != 0 || !memcmp(e.origin, n->trust.auth_id, 32);
+    st.n_msg++; if (m->kind == 'A') st.n_alert++;
+    nt++;
+  }
+  /* newest first; alerts (up to 3) before everything else */
+  for (size_t a = 1; a < nt; a++) for (size_t b = a; b > 0 && s_tmp[b].ts > s_tmp[b - 1].ts; b--) { relay_ui_msg t = s_tmp[b]; s_tmp[b] = s_tmp[b - 1]; s_tmp[b - 1] = t; }
+  for (size_t pass = 0; pass < 2; pass++)
+    for (size_t a = 0; a < nt && st.n_msgs < RELAY_UI_MAX_MSGS; a++) {
+      bool alert = s_tmp[a].kind == 'A'; if ((pass == 0) != alert) continue;
+      if (pass == 0 && st.n_msgs >= 3) break;
+      st.msgs[st.n_msgs++] = s_tmp[a];
+    }
   uint32_t up = (uint32_t)(esp_timer_get_time() / 1000000);
   portENTER_CRITICAL(&s_mux);
   if (st.stored > s_prev_stored) s_last_stored_s = up ? up : 1;

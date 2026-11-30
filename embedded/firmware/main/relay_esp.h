@@ -20,6 +20,8 @@ bool demo_contract_step(relay_node *n);    /* evaluates one contract; true if mo
 #define RELAY_UI_MAX_MEMBERS 6
 typedef struct { uint8_t id4[4]; int8_t state; } relay_ui_contract;   /* state: -1 = not evaluated on this device, else RELAY_S_* */
 typedef struct { uint8_t id4[4]; uint32_t roles; } relay_ui_member;
+#define RELAY_UI_MAX_MSGS 6
+typedef struct { uint8_t origin4[4]; uint32_t ts; char kind; bool official, direct, mine; char text[96]; } relay_ui_msg;   /* kind: A alert, B broadcast, D direct */
 typedef struct {
   uint8_t health, session_state; bool connected, advertising, provisioned;
   uint32_t stored, rejected, objects;             /* stored/rejected = this session; objects = objects in the local store */
@@ -30,6 +32,8 @@ typedef struct {
   uint32_t last_stored_s;                         /* uptime (s) when an object was last stored; 0 = none since boot */
   uint16_t n_contract, n_evidence, n_coverage, n_invalidation, n_other;
   uint8_t n_contracts; relay_ui_contract contracts[RELAY_UI_MAX_CONTRACTS];
+  uint16_t n_msg, n_alert, n_direct_other;      /* messages carried / alerts / direct messages addressed to other devices (carried, not shown) */
+  uint8_t n_msgs; relay_ui_msg msgs[RELAY_UI_MAX_MSGS];   /* newest, alerts first */
 } relay_status_t;
 /* Builds a snapshot from the node (call from the protocol worker, or before it starts) and publishes it. */
 void relay_status_publish(relay_node *n, uint8_t session_state, bool connected, bool advertising, uint32_t stored, uint32_t rejected);
