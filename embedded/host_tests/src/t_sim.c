@@ -42,16 +42,16 @@ static void pump(net *x) {
     if (rc) x->last_err[p->to] = rc;
   }
 }
-typedef struct { tworld w; tnode a, b; relay_link *la, *lb; int states[2][16]; int nst[2]; } sim_t;
+typedef struct { tworld w; tnode a, b; relay_link *la, *lb; int states[2][16]; int nst[2]; int emitted_err[2]; } sim_t;
 static relay_link g_la, g_lb; static sim_t g_s;
-static void on_ev_a(void *u, int what, int arg) { if (what == 0 && g_s.nst[0] < 16) g_s.states[0][g_s.nst[0]++] = arg; }
-static void on_ev_b(void *u, int what, int arg) { if (what == 0 && g_s.nst[1] < 16) g_s.states[1][g_s.nst[1]++] = arg; }
+static void on_ev_a(void *u, int what, int arg) { (void)u; if (what == 0 && g_s.nst[0] < 16) g_s.states[0][g_s.nst[0]++] = arg; else if (what == 2) g_s.emitted_err[0] = arg; }
+static void on_ev_b(void *u, int what, int arg) { (void)u; if (what == 0 && g_s.nst[1] < 16) g_s.states[1][g_s.nst[1]++] = arg; else if (what == 2) g_s.emitted_err[1] = arg; }
 static void net_reset(void) { memset(&g_net, 0, sizeof g_net); g_net.q = g_q; g_net.corrupt_frame = -1; }
 static void links_up(relay_node *a, relay_node *b, size_t att) {
   net_reset(); g_ep[0] = (ep){ &g_net, 0 }; g_ep[1] = (ep){ &g_net, 1 };
   relay_link_io ia = { emit, &g_ep[0] }, ib = { emit, &g_ep[1] };
   relay_link_init(&g_la, a, false, true, att, &ia, 100); relay_link_init(&g_lb, b, true, false, att, &ib, 100);
-  g_net.l[0] = &g_la; g_net.l[1] = &g_lb; memset(g_s.nst, 0, sizeof g_s.nst);
+  g_net.l[0] = &g_la; g_net.l[1] = &g_lb; memset(g_s.nst, 0, sizeof g_s.nst); memset(g_s.emitted_err, 0, sizeof g_s.emitted_err);
   g_la.sess.io.event = on_ev_a; g_lb.sess.io.event = on_ev_b;
   relay_link_start(&g_lb);                      /* peripheral: central connected -> CONNECTED, waits for HELLO */
 }
@@ -140,7 +140,7 @@ static void t_negative_sessions(void) {
     int rc = relay_node_provision(&g_s.a.node, g_s.w.ws, g_s.w.auth_cose, g_s.w.auth_cose_n, cred, cn, 1, 0); CHECK(C, rc == 0, "credential valid at provisioner's WORKSPACE_EPOCH 1 (rc=%d)", rc);
     { uint8_t up[600]; size_t un; tupd(&g_s.w, 4, g_s.w.auth.id, NULL, NULL, 0, 5, up, sizeof up, &un); CHECK(C, relay_node_store_cose(&g_s.b.node, up, un) == 0 && g_s.b.node.trust.workspace_epoch == 5, "verifier holds a POLICY_EPOCH update: current WORKSPACE_EPOCH = highest held policy_epoch = 5"); }
     links_up(&g_s.a.node, &g_s.b.node, 100); relay_link_start(&g_la); pump(&g_net);
-    CHECK(C, g_lb.sess.state == RELAY_SS_CLOSED && g_net.errs[1][0] == 1104, "credential expired at verifier's workspace epoch -> 1104, closed (got %d)", g_net.errs[1][0]);
+    CHECK(C, g_lb.sess.state == RELAY_SS_CLOSED && g_s.emitted_err[1] == 1104, "credential expired at verifier's workspace epoch -> 1104, closed (got %d)", g_s.emitted_err[1]);
     CHECK(C, relay_node_roles(&g_s.b.node, g_s.a.node.id.id) == 0, "expired-credential peer is not added to the keyring"); tnode_close(&g_s.a); tnode_close(&g_s.b);
     /* credential lacking VERIFY role cannot even be provisioned */
     tworld_init(&g_s.w); tnode_open(&g_s.a, &g_s.w, "ra", false, 3, 1 << 20); tcred(&g_s.w, g_s.a.node.id.x, g_s.a.node.id.y, RELAY_ROLE_TRANSPORT, 1, 0, 0, 0, cred, sizeof cred, &cn);
@@ -158,10 +158,11 @@ static void t_negative_sessions(void) {
     static uint8_t rec[4096]; size_t rn; relay_store_read(&g_s.a.node.store, o, rec, sizeof rec, &rn); rec[rn - 5] ^= 1; relay_obj_meta m; memset(&m, 0, sizeof m); uint8_t o2[32]; relay_sha256(rec, rn, o2);
     relay_trust_add_member(&g_s.b.node, g_s.a.node.id.id, g_s.a.node.id.x, g_s.a.node.id.y, 3);
     int rc = relay_node_accept(&g_s.b.node, rec, rn, o, NULL, NULL); CHECK(C, rc == 1101 && !relay_store_find(&g_s.b.node.store, o), "forged object: rejected 1101 and not committed (got %d)", rc);
-    rc = relay_node_accept(&g_s.b.node, rec, rn, o2, NULL, NULL); CHECK(C, rc != 0 && count_objs(&g_s.b.node) == 0, "forged object with recomputed outer id still rejected (got %d)", rc); sim_free(); }
+    rc = relay_node_accept(&g_s.b.node, rec, rn, o2, NULL, NULL); CHECK(C, rc != 0 && !relay_store_find(&g_s.b.node.store, o2), "forged object with recomputed outer id still rejected and not stored (got %d)", rc); sim_free(); }
 }
 static void t_evaluation(void) {
   sim_nodes(0x1B, 3); relay_node *A = &g_s.a.node, *B = &g_s.b.node; static pwld w; pw_init(&w, 0x1B); memcpy(w.ws, g_s.w.ws, 32); memcpy(w.srcA, A->id.id, 32); memcpy(w.approver, A->id.id, 32);
+  memcpy(g_authctx, A->trust.cred_oid, 32);
   static tobj ct, at0, at1, iv; tsr sr[1] = { { 1, RELAY_ROLE_EVIDENCE_AUTHORITY } };
   uint8_t a0[80], a1[80], c0[200], c1[200], kids[500], ex[800]; size_t n0 = a_sel(a0, w.ent[0], 1), n1 = a_sel(a1, w.ent[1], 1), l0 = xn(c0, RELAY_OP_PRESENT, a0, n0, 1), l1 = xn(c1, RELAY_OP_PRESENT, a1, n1, 1);
   memcpy(kids, c0, l0); memcpy(kids + l0, c1, l1); size_t en = xn(ex, RELAY_OP_AND, kids, l0 + l1, 2);

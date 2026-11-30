@@ -89,9 +89,9 @@ static size_t pl_for(int type, uint8_t *o, size_t cap) {
     case 256: relay_w_map(&w, 11); relay_w_uint(&w, 0); relay_w_uint(&w, 1); relay_w_uint(&w, 1); relay_w_tstr(&w, "q"); relay_w_uint(&w, 2); relay_w_raw(&w, scope, sn); relay_w_uint(&w, 3); relay_w_raw(&w, ex, xl);
       relay_w_uint(&w, 4); relay_w_arr(&w, 0); relay_w_uint(&w, 5); relay_w_arr(&w, 0); relay_w_uint(&w, 6); relay_w_arr(&w, 0); relay_w_uint(&w, 7); relay_w_bstr(&w, b32, 32); relay_w_uint(&w, 8); relay_w_arr(&w, 0);
       relay_w_uint(&w, 9); relay_w_arr(&w, 3); relay_w_uint(&w, 128); relay_w_uint(&w, 16); relay_w_uint(&w, 32); relay_w_uint(&w, 10); relay_w_arr(&w, 0); break;
-    case 257: relay_w_map(&w, 14); relay_w_uint(&w, 0); relay_w_bstr(&w, b32, 32); relay_w_uint(&w, 1); relay_w_uint(&w, 1); relay_w_uint(&w, 2); relay_w_raw(&w, scope, sn); relay_w_uint(&w, 3); relay_w_raw(&w, ctx, cx.len);
+    case 257: relay_w_map(&w, 15); relay_w_uint(&w, 0); relay_w_bstr(&w, b32, 32); relay_w_uint(&w, 1); relay_w_uint(&w, 1); relay_w_uint(&w, 2); relay_w_raw(&w, scope, sn); relay_w_uint(&w, 3); relay_w_raw(&w, ctx, cx.len);
       relay_w_uint(&w, 4); relay_w_raw(&w, ex, xl); relay_w_uint(&w, 5); relay_w_arr(&w, 0); relay_w_uint(&w, 6); relay_w_arr(&w, 0); for (int k = 7; k <= 11; k++) { relay_w_uint(&w, k); relay_w_arr(&w, 0); }
-      relay_w_uint(&w, 12); relay_w_null(&w); relay_w_uint(&w, 13); relay_w_uint(&w, 8); break;
+      relay_w_uint(&w, 12); relay_w_null(&w); relay_w_uint(&w, 13); relay_w_uint(&w, 8); relay_w_uint(&w, 14); relay_w_arr(&w, 0); break;
     case 258: relay_w_map(&w, 8); relay_w_uint(&w, 0); relay_w_bstr(&w, b32, 32); relay_w_uint(&w, 1); relay_w_arr(&w, 1); relay_w_bstr(&w, b16, 16); relay_w_uint(&w, 2); relay_w_arr(&w, 1); relay_w_uint(&w, 1);
       relay_w_uint(&w, 3); relay_w_arr(&w, 0); relay_w_uint(&w, 4); relay_w_null(&w); relay_w_uint(&w, 5); relay_w_null(&w); relay_w_uint(&w, 6); relay_w_uint(&w, 100); relay_w_uint(&w, 7); relay_w_epoch(&w, &ep); break;
     case 259: relay_w_map(&w, 12); relay_w_uint(&w, 0); relay_w_bstr(&w, b32, 32); relay_w_uint(&w, 1); relay_w_uint(&w, 1); relay_w_uint(&w, 2); relay_w_arr(&w, 2); relay_w_uint(&w, 2); relay_w_arr(&w, 2); relay_w_int(&w, 15); relay_w_int(&w, -1);
@@ -162,7 +162,7 @@ static void t_envelope(void) {
   /* protocol [1,1] -> key0 array bytes: a8? locate 0x82 0x01 0x00 */
   for (size_t i = 0; i + 2 < on; i++) if (m[i] == 0x82 && m[i + 1] == 1 && m[i + 2] == 0) { m[i + 2] = 1; break; }
   CHECK(C, relay_env_parse(m, on, &e) == 1201, "protocol [1,1] rejected");
-  relay_epoch nb = { 2, 1, 0 }, ex = { 2, 9, 0 }; uint8_t aud[64]; memset(aud, 4, 64);
+  relay_epoch nb = { 2, 1, 0 }, ex = { 2, 9, 0 }; uint8_t aud[64]; memset(aud, 4, 32); memset(aud + 32, 5, 32);
   relay_envspec s2 = { 768, ws, org, 1, aud, 2, &nb, &ex, pay, pn }; relay_env_build(&s2, m, sizeof m, &on);
   CHECK(C, relay_env_parse(m, on, &e) == 0 && e.aud_n == 2 && e.has_nb && e.has_exp && e.exp.value == 9, "optional audience(array)/not_before/expires parse");
   relay_envspec s3 = { 768, ws, org, 1, aud, 17, NULL, NULL, pay, pn }; uint8_t big[900]; uint8_t a17[17 * 32]; memset(a17, 1, sizeof a17); s3.aud = a17; relay_env_build(&s3, big, sizeof big, &on);
@@ -244,7 +244,7 @@ static void t_prosp(void) {
   eval1(&w, ex, en, sr, 1, NULL, 0, &po, 1, 100, 0, &r); CHECK(C, r.state == RELAY_S_INCOMPLETE && r.root_value == RELAY_V_UNKNOWN, "no evidence -> INCOMPLETE");
   tb_atom(&at[0], w.ws, w.ent[0], 1, 1, 1, 0, 0, w.srcA, 1, 1, 10, 0, 1, NULL, 0, w.srcA); tb_atom(&at[1], w.ws, w.ent[1], 1, 1, 1, 0, 0, w.srcB, 1, 1, 10, 0, 2, NULL, 0, w.srcB); po.na = 2;
   eval1(&w, ex, en, sr, 1, NULL, 0, &po, 1, 100, 0, &r); CHECK(C, r.state == RELAY_S_SUPPORTED && r.n_ev == 2 && r.val[1] == RELAY_V_TRUE && r.val[2] == RELAY_V_TRUE, "both PRESENT -> SUPPORTED, evidence ids recorded");
-  { relay_expr px; relay_expr_parse(relay_cur_make(r.residual, r.residual_n), &px); CHECK(C, px.count == 1 && px.n[0].op == RELAY_OP_CONST, "residual of fully decided AND collapses to one CONST node (%d node)", px.count); }
+  { relay_expr px; relay_expr_parse(relay_cur_make(r.residual, r.residual_n), &px); CHECK(C, px.count == 3 && px.n[0].op == RELAY_OP_AND && px.n[1].op == RELAY_OP_CONST && px.n[2].op == RELAY_OP_CONST, "canonical residual keeps interior AND and replaces its two decided obligations (%d nodes)", px.count); }
   uint8_t tg[1][32]; memcpy(tg[0], at[0].oid, 32); tb_inval(&iv[0], w.ws, w.srcA, w.scope, (const uint8_t (*)[32])tg, 1, 1, 50); po.ni = 1;
   eval1(&w, ex, en, sr, 1, NULL, 0, &po, 1, 100, 0, &r2);
   CHECK(C, r2.state == RELAY_S_INCOMPLETE && r2.val[1] == RELAY_V_UNKNOWN && r2.val[2] == RELAY_V_TRUE, "invalidation reopens ONLY the dependent node (node1 UNKNOWN, node2 stays TRUE)");

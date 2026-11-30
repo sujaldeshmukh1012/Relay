@@ -1,4 +1,0 @@
-module RelayFabric {
-header "RelayFabric-Swift.h"
-export *
-}

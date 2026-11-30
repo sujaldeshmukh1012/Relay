@@ -62,7 +62,9 @@ static void idx_remove(relay_store *s, const uint8_t oid[32]) {
 const relay_obj_info *relay_store_find(const relay_store *s, const uint8_t oid[32]) { bool f; int p = idx_pos(s, oid, &f); return f ? &s->idx[p] : NULL; }
 
 static void part_add(relay_store *s, const uint8_t *pay, uint32_t len, uint32_t loff) {
-  if (len < 56) return; const uint8_t *tid = pay, *oid = pay + 16; uint32_t total = r32(pay + 48), xoff = r32(pay + 52);
+  if (len < 56) return;
+  const uint8_t *tid = pay, *oid = pay + 16;
+  uint32_t total = r32(pay + 48), xoff = r32(pay + 52);
   if (!s->part.active || memcmp(s->part.oid, oid, 32)) { memset(&s->part, 0, sizeof s->part); s->part.active = true; memcpy(s->part.tid, tid, 16); memcpy(s->part.oid, oid, 32); s->part.total = total; }
   if (s->part.nch < RELAY_STORE_MAX_CHUNKS) { s->part.ch[s->part.nch].xoff = xoff; s->part.ch[s->part.nch].loff = loff; s->part.ch[s->part.nch].len = (uint16_t)(len - 56); s->part.nch++; }
 }
@@ -70,7 +72,11 @@ static void kv_note(relay_store *s, const uint8_t *pay, uint32_t len, uint32_t l
   if (len < 1 || pay[0] == 0 || pay[0] >= RELAY_KV_KEYLEN || len < 1u + pay[0]) return;
   char key[RELAY_KV_KEYLEN] = {0}; memcpy(key, pay + 1, pay[0]); relay_kvent *slot = NULL;
   for (int i = 0; i < RELAY_STORE_MAX_KV; i++) { if (s->kv[i].used && !strcmp(s->kv[i].key, key)) { slot = &s->kv[i]; break; } if (!s->kv[i].used && !slot) slot = &s->kv[i]; }
-  if (!slot) return; slot->used = true; memcpy(slot->key, key, RELAY_KV_KEYLEN); slot->off = loff + 1 + pay[0]; slot->len = (uint16_t)(len - 1 - pay[0]);
+  if (!slot) return;
+  slot->used = true;
+  memcpy(slot->key, key, RELAY_KV_KEYLEN);
+  slot->off = loff + 1 + pay[0];
+  slot->len = (uint16_t)(len - 1 - pay[0]);
 }
 
 int relay_store_open(relay_store *s, const relay_logdev *dev) {

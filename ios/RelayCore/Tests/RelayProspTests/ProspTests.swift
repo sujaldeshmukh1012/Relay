@@ -29,7 +29,8 @@ class ProspFixture: XCTestCase {
         try n.createEvidence(entity: ent, predicate: pred, value: v, unit: unit, confirmation: conf, observation: Data("manual".utf8))
     }
     func eval(_ atoms: [SignedObject] = [], cov: [SignedObject] = [], inv: [SignedObject] = [], c: Contract? = nil, context: EvaluationContext? = nil, known: Set<Data> = []) -> Evaluation {
-        Evaluator.evaluate(EvaluationInput(contract: c ?? contract, atoms: atoms, coverages: cov, invalidations: inv, knownObjectIDs: known, trust: creator.trust!, context: context ?? ctx()))
+        let credentialIDs = Set(creator.trust!.members.values.map { $0.credentialObjectID })
+        return Evaluator.evaluate(EvaluationInput(contract: c ?? contract, atoms: atoms, coverages: cov, invalidations: inv, knownObjectIDs: known.union(credentialIDs), trust: creator.trust!, context: context ?? ctx()))
     }
     var cap: (UInt32, TypedValue, UInt16) { (1, .int(60), UnitID.count) }
     func leaf(_ pred: UInt32) -> Data {
@@ -48,8 +49,9 @@ final class EvaluatorTests: ProspFixture {
         let a = try atom(sensorX, 1, .int(60), unit: UnitID.count), b = try atom(sensorX, 2, .bool(true), unit: UnitID.boolean), c = try atom(sensorY, 3, .bool(true), unit: UnitID.boolean)
         let e = eval([a, b, c])
         XCTAssertEqual(e.state, .supported); XCTAssertEqual(e.rootValue, .true)
-        XCTAssertEqual(e.residual, Expr.const(.true), "fully resolved residual is CONST TRUE with formula-derived node_id")
-        XCTAssertEqual(e.residual.nodeID, Hash.sha256(CBOREncoder.encode(.array([.uint(0), .uint(1)]))).prefix(16))
+        XCTAssertEqual(e.residual.op, .and, "canonical Eval residual preserves interior operators")
+        XCTAssertEqual(e.residual.nodeID, contract.expression.nodeID, "preserved interior nodes retain their original node IDs")
+        XCTAssertEqual(e.residual.flatten().filter { $0.expr.op == .const }.count, 3, "the three decided obligation leaves become CONST nodes")
     }
     func testBlockedWhenOrBranchFalseAndOtherwiseIncomplete() throws {
         let a = try atom(sensorX, 1, .int(60), unit: UnitID.count), b = try atom(sensorX, 2, .bool(true), unit: UnitID.boolean)
@@ -82,7 +84,7 @@ final class EvaluatorTests: ProspFixture {
         // forge two atoms from one source with the same source_sequence
         func forged(_ v: Bool, seq: UInt64, salt: UInt64) throws -> SignedObject {
             let p = EvidenceAtom.payload(entity: ent, predicate: 2, value: .bool(v), unit: UnitID.boolean, source: sensorX.deviceID, sourceSequence: seq,
-                                         observed: Epoch(kind: .workspaceEpoch, value: 1), confirmation: .observed, observation: Data("o\(salt)".utf8), authorization: Data(repeating: 0, count: 32))
+                                         observed: Epoch(kind: .workspaceEpoch, value: 1), confirmation: .observed, observation: Data("o\(salt)".utf8), authorization: creator.trust!.membership(of: sensorX.deviceID)!.credentialObjectID)
             return try SignedObject.create(Envelope(type: .evidenceAtom, workspaceID: world.workspaceID, origin: sensorX.deviceID, sequence: 1000 + salt, payload: p), identity: sensorX.identity)
         }
         let e = eval([try forged(true, seq: 5, salt: 1), try forged(true, seq: 5, salt: 2)])
@@ -93,7 +95,7 @@ final class EvaluatorTests: ProspFixture {
         let conf = try atom(sensorX, 2, .bool(true), unit: UnitID.boolean, conf: .confirmed)
         let noRole = try atom(transportOnly, 2, .bool(true), unit: UnitID.boolean)         // lacks EVIDENCE_AUTHORITY for the predicate
         let unknownPred = try atom(sensorX, 77, .bool(true), unit: UnitID.boolean)         // opaque
-        let badUnit = try atom(sensorX, 2, .bool(true), unit: 99)
+        let badUnit = try atom(sensorX, 2, .bool(true), unit: 256)
         let e = eval([cand, conf, noRole, unknownPred, badUnit])
         XCTAssertEqual(e.admittedEvidence, [conf.objectID])
         let reasons = Dictionary(uniqueKeysWithValues: e.rejectedEvidence.map { ($0.id, $0.reason) })
@@ -104,7 +106,7 @@ final class EvaluatorTests: ProspFixture {
             payload: EvidenceAtom.payload(entity: ent, predicate: 2, value: .bool(true), unit: UnitID.boolean, source: sensorX.deviceID, sourceSequence: 1, observed: Epoch(kind: .workspaceEpoch, value: 1), confirmation: .observed, observation: Data(), authorization: Data(repeating: 0, count: 32))), identity: sensorY.identity)
         XCTAssertTrue(eval([forgedSource]).rejectedEvidence.first!.reason.contains("origin"))
         // dependency must exist
-        let withDep = try sensorX.create(.evidenceAtom, payload: EvidenceAtom.payload(entity: ent, predicate: 2, value: .bool(true), unit: UnitID.boolean, source: sensorX.deviceID, sourceSequence: 50, observed: Epoch(kind: .workspaceEpoch, value: 1), confirmation: .observed, observation: Data(), dependencies: [Data(repeating: 7, count: 32)], authorization: Data(repeating: 0, count: 32)))
+        let withDep = try sensorX.create(.evidenceAtom, payload: EvidenceAtom.payload(entity: ent, predicate: 2, value: .bool(true), unit: UnitID.boolean, source: sensorX.deviceID, sourceSequence: 50, observed: Epoch(kind: .workspaceEpoch, value: 1), confirmation: .observed, observation: Data(), dependencies: [Data(repeating: 7, count: 32)], authorization: creator.trust!.membership(of: sensorX.deviceID)!.credentialObjectID))
         let r = eval([withDep]); XCTAssertEqual(r.admittedEvidence, []); XCTAssertEqual(r.missingDependencyPredicates, [2])
         XCTAssertEqual(eval([withDep], known: [Data(repeating: 7, count: 32)]).admittedEvidence, [withDep.objectID])
     }
@@ -479,7 +481,7 @@ final class ReductionMergeInvalidationTests: ProspFixture {
         XCTAssertThrowsError(try transportOnly.createContract(c)) { XCTAssertEqual(($0 as? RelayError)?.code, .unauthorizedSource) }
         // peer without trust of the signer's key cannot verify
         let outsider = try SimulatedWorld().makeNode()
-        XCTAssertThrowsError(try outsider.accept(record: contractObj.transferRecord, source: .imported)) { XCTAssertEqual(($0 as? RelayError)?.code, .unauthorizedSource) }
+        XCTAssertThrowsError(try outsider.accept(record: contractObj.transferRecord, source: .imported)) { XCTAssertEqual(($0 as? RelayError)?.code, .untrustedWorkspace) }
         // CANDIDATE atoms are stored/forwardable but never evaluated
         let cand = try atom(sensorX, 2, .bool(true), unit: UnitID.boolean, conf: .candidate)
         _ = try creator.accept(record: cand.transferRecord, source: .imported)

@@ -1,25 +1,44 @@
-/* Optional LVGL status view -- LOWEST PRIORITY STUB. STATUS: UNBUILT / UNTESTED.
- * Compiled only with CONFIG_RELAY_ENABLE_LVGL; the board port must provide the LVGL component and display driver. Without the
- * flag this file only keeps the last status snapshot, so protocol operation never depends on a display (spec/08 s2: display optional). */
+/* UI status snapshot. Holds the last real runtime values; no LVGL dependency, so protocol operation never depends on a display. */
 #include "relay_esp.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/portmacro.h"
 #include <string.h>
 
 static relay_status_t s_last;
-void relay_status_update(const relay_status_t *s) { s_last = *s; }
+static struct { uint8_t id4[4]; uint8_t state; bool used; } s_verdict[RELAY_UI_MAX_CONTRACTS];
+static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 
-#if CONFIG_RELAY_ENABLE_LVGL
-#include "lvgl.h"
-#include "esp_timer.h"
-static lv_obj_t *s_label;
-static void refresh_cb(lv_timer_t *t) {
-  static const char *hn[] = { "INITIALIZING", "READY", "DISCOVERING", "CONNECTING", "AUTHENTICATING", "EXCHANGING", "DISCONNECTED", "DEGRADED", "STORAGE_CONSTRAINED", "INCOMPATIBLE", "FAULTED" };
-  lv_label_set_text_fmt(s_label, "RELAY MIP-1\n%s\nsession:%d %s\nobjects:%u stored:%u", s_last.health < 11 ? hn[s_last.health] : "?", s_last.session_state,
-                        s_last.connected ? "linked" : "idle", (unsigned)s_last.objects, (unsigned)s_last.stored);
+void relay_status_set_verdict(const uint8_t oid[32], uint8_t state) {
+  portENTER_CRITICAL(&s_mux);
+  int slot = -1;
+  for (int i = 0; i < RELAY_UI_MAX_CONTRACTS; i++) {
+    if (s_verdict[i].used && !memcmp(s_verdict[i].id4, oid, 4)) { slot = i; break; }
+    if (!s_verdict[i].used && slot < 0) slot = i;
+  }
+  if (slot >= 0) { memcpy(s_verdict[slot].id4, oid, 4); s_verdict[slot].state = state; s_verdict[slot].used = true; }
+  portEXIT_CRITICAL(&s_mux);
 }
-void relay_status_view_start(void) {
-  s_label = lv_label_create(lv_scr_act()); lv_label_set_text(s_label, "RELAY"); lv_obj_align(s_label, LV_ALIGN_TOP_LEFT, 4, 4);
-  lv_timer_create(refresh_cb, 500, NULL);   /* requires lv_init + display registration done by the board port before app_main reaches here */
+
+void relay_status_publish(relay_node *n, uint8_t session_state, bool connected, bool advertising, uint32_t stored) {
+  relay_status_t st; memset(&st, 0, sizeof st);
+  st.health = n->health; st.session_state = session_state; st.connected = connected; st.advertising = advertising;
+  st.provisioned = n->trust.provisioned; st.stored = stored; st.objects = (uint32_t)n->store.nidx;
+  memcpy(st.device_id8, n->id.id, 8);
+  const relay_obj_info *list[RELAY_STORE_MAX_OBJECTS]; size_t k = relay_store_list(&n->store, list, RELAY_STORE_MAX_OBJECTS);
+  for (size_t i = 0; i < k; i++) {
+    if (list[i]->type != RELAY_MT_MISSION_CONTRACT || st.n_contracts >= RELAY_UI_MAX_CONTRACTS) continue;
+    memcpy(st.contracts[st.n_contracts].id4, list[i]->oid, 4); st.contracts[st.n_contracts].state = -1; st.n_contracts++;
+  }
+  portENTER_CRITICAL(&s_mux); s_last = st; portEXIT_CRITICAL(&s_mux);
 }
-#else
-void relay_status_view_start(void) {}
-#endif
+
+void relay_status_get(relay_status_t *out) {
+  portENTER_CRITICAL(&s_mux);
+  *out = s_last;
+  for (int c = 0; c < out->n_contracts; c++)
+    for (int i = 0; i < RELAY_UI_MAX_CONTRACTS; i++)
+      if (s_verdict[i].used && !memcmp(s_verdict[i].id4, out->contracts[c].id4, 4)) out->contracts[c].state = (int8_t)s_verdict[i].state;
+  portEXIT_CRITICAL(&s_mux);
+}
+
+void relay_status_view_start(void) { relay_display_start(); }

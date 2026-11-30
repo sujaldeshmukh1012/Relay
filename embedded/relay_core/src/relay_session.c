@@ -62,7 +62,7 @@ static int on_hello(relay_session *s, const relay_signed *g) {
   if (role != (s->initiator ? 1u : 0u)) return RELAY_E_INVALID_OBJECT;
   /* version selection: major 1, common minor 0 */
   bool ok = false; rc_map_find(&g->env.payload, 0, &f); rc_arr(&f, &n);
-  for (size_t i = 0; i < n; i++) { size_t m; uint64_t a, b, c; rc_arr(&f, &m); rc_uint(&f, &a); rc_uint(&f, &b); rc_uint(&f, &c); if (a == 1 && b <= 0 && c >= 0) ok = true; }
+  for (size_t i = 0; i < n; i++) { size_t m; uint64_t a, b, c; rc_arr(&f, &m); rc_uint(&f, &a); rc_uint(&f, &b); rc_uint(&f, &c); if (a == 1 && b == 0) ok = true; }
   if (!ok) return RELAY_E_UNSUPPORTED_PROTOCOL;
   rc_map_find(&g->env.payload, 3, &f); rc_uint(&f, &caps); rc_map_find(&g->env.payload, 4, &f); rc_uint(&f, &frag);
   if ((caps & 7u) != 7u) return RELAY_E_INVALID_OBJECT;                              /* s14.5: registry bits 0,1,2 are mandatory */
@@ -95,6 +95,12 @@ static void auth_digest(const relay_session *s, const uint8_t chal[32], const ui
   relay_sha256_update(&c, chal, 32); relay_sha256_update(&c, s->transcript, 32); relay_sha256_update(&c, s->ws, 32); relay_sha256_update(&c, coid, 32);
   relay_sha256_final(&c, d);                     /* hashed exactly once; signed with the prehashed API */
 }
+static uint64_t own_credential_policy_epoch(const relay_session *s) {
+  relay_cose c; relay_env e; relay_cur f; uint64_t pe = 0;
+  if (relay_cose_parse(s->node->trust.cred, s->node->trust.cred_n, &c) == 0 &&
+      relay_env_parse(c.payload, c.payload_n, &e) == 0 && rc_map_find(&e.payload, 1, &f)) rc_uint(&f, &pe);
+  return pe;
+}
 static int answer_challenge(relay_session *s, const relay_signed *g) {
   relay_cur f; const uint8_t *p; size_t pn; uint8_t chal[32], th[32], pws[32];
   rc_map_find(&g->env.payload, 0, &f); rc_bstr(&f, &p, &pn); memcpy(chal, p, 32);
@@ -109,7 +115,7 @@ static int answer_challenge(relay_session *s, const relay_signed *g) {
   relay_sig_normalize_low_s(sig);
   relay_w w; relay_w_init(&w, s->sa, sizeof s->sa); relay_w_map(&w, 4);
   relay_w_uint(&w, 0); relay_w_bstr(&w, g->oid, 32); relay_w_uint(&w, 1); relay_w_bstr(&w, sig, 64);
-  relay_w_uint(&w, 2); relay_w_bstr(&w, s->node->trust.cred, s->node->trust.cred_n); relay_w_uint(&w, 3); relay_w_uint(&w, s->node->trust.policy_epoch);
+  relay_w_uint(&w, 2); relay_w_bstr(&w, s->node->trust.cred, s->node->trust.cred_n); relay_w_uint(&w, 3); relay_w_uint(&w, own_credential_policy_epoch(s));
   if (w.ovf) return RELAY_E_LIMIT_EXCEEDED;
   int rc = send_ctl(s, RELAY_MT_AUTH_RESPONSE, s->ws, w.len, NULL, NULL, NULL); if (rc) return rc;
   s->answered = true; return 0;

@@ -112,7 +112,9 @@ int relay_cose_sign(const uint8_t priv[32], const uint8_t kid[32], const uint8_t
 int relay_record_encode(const uint8_t oid[32], const uint8_t *cose, size_t cn, uint8_t *out, size_t cap, size_t *outn) {
   relay_w w; relay_w_init(&w, out, cap);
   relay_w_map(&w, 2); relay_w_uint(&w, 0); relay_w_bstr(&w, oid, 32); relay_w_uint(&w, 1); relay_w_bstr(&w, cose, cn);   /* COSE_Sign1 travels as a bstr (golden vector: key 1 = 58 ee ...) */
-  if (w.ovf) return RELAY_L_BUFFER; *outn = w.len; return 0;
+  if (w.ovf) return RELAY_L_BUFFER;
+  *outn = w.len;
+  return 0;
 }
 int relay_record_split(const uint8_t *rec, size_t n, uint8_t oid[32], const uint8_t **cose, size_t *cn) {
   int rc = relay_cbor_validate(rec, n, 0); if (rc) return rc;
@@ -132,9 +134,11 @@ void relay_w_epoch(relay_w *w, const relay_epoch *e) {
 bool relay_epoch_read(relay_cur *c, relay_epoch *e) {
   size_t n; uint64_t k, v, u;
   if (!rc_map(c, &n) || n != 3) return false;
-  if (!rc_uint(c, &k) || k != 0 || !rc_uint(c, &v) || v > 2) return false; e->kind = (uint8_t)v;
+  if (!rc_uint(c, &k) || k != 0 || !rc_uint(c, &v) || v > 2) return false;
+  e->kind = (uint8_t)v;
   if (!rc_uint(c, &k) || k != 1 || !rc_uint(c, &e->value)) return false;
-  if (!rc_uint(c, &k) || k != 2 || !rc_uint(c, &u) || u > 0xFFFFFFFFu) return false; e->uncertainty = (uint32_t)u;
+  if (!rc_uint(c, &k) || k != 2 || !rc_uint(c, &u) || u > 0xFFFFFFFFu) return false;
+  e->uncertainty = (uint32_t)u;
   return true;
 }
 
@@ -260,7 +264,8 @@ static int sch_check(relay_cur *c, const relay_sch *s, int lvl) {
     case K_COSEKEY: { /* shape only here; curve validity is checked by relay_cose_key_parse at use */
       uint8_t x[32], y[32]; const uint8_t *sp; size_t sn; if (!rc_span(c, &sp, &sn)) return RELAY_E_INVALID_OBJECT;
       int rc = relay_cose_key_parse(relay_cur_make(sp, sn), x, y); if (rc == RELAY_E_INVALID_SIGNATURE) rc = 0; /* shape ok; curve later */
-      if (rc) return rc; return rc_skip(c) ? 0 : RELAY_E_INVALID_OBJECT; }
+      if (rc) return rc;
+      return rc_skip(c) ? 0 : RELAY_E_INVALID_OBJECT; }
     case K_AUD: {
       if (rc_bstr(c, &p, &n)) return n == 32 ? 0 : RELAY_E_INVALID_OBJECT;
       size_t cnt; if (!rc_arr(c, &cnt) || cnt < 1 || cnt > 16) return RELAY_E_INVALID_OBJECT;
@@ -399,7 +404,9 @@ int relay_env_build(const relay_envspec *s, uint8_t *out, size_t cap, size_t *n)
   if (s->nb) { relay_w_uint(&w, 8); relay_w_epoch(&w, s->nb); }
   if (s->exp) { relay_w_uint(&w, 9); relay_w_epoch(&w, s->exp); }
   relay_w_uint(&w, 10); relay_w_uint(&w, 0);
-  if (w.ovf) return RELAY_L_BUFFER; *n = w.len; return 0;
+  if (w.ovf) return RELAY_L_BUFFER;
+  *n = w.len;
+  return 0;
 }
 
 /* ------------------------------ ingest pipeline ------------------------------ */

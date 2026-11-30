@@ -274,9 +274,9 @@ final class TrustUnitTests: XCTestCase {
         XCTAssertNoThrow(try t.validateSessionCredential(enroll.cose.encoded, peerDeviceID: dev.deviceID, claimedPolicyEpoch: 1))
         XCTAssertThrowsError(try t.validateSessionCredential(enroll.cose.encoded, peerDeviceID: dev.deviceID, claimedPolicyEpoch: 2))
         XCTAssertThrowsError(try t.validateSessionCredential(enroll.cose.encoded, peerDeviceID: authority.deviceID, claimedPolicyEpoch: 1), "subject must match HELLO device")
-        t.currentEpoch = 11
-        XCTAssertFalse(t.isActive(dev.deviceID), "expired credential"); XCTAssertThrowsError(try t.validateSessionCredential(enroll.cose.encoded, peerDeviceID: dev.deviceID, claimedPolicyEpoch: 1)) { XCTAssertEqual(($0 as? RelayError)?.code, .expiredObject) }
-        t.currentEpoch = 5
+        var expired = t
+        try expired.add(update: try update(.policyEpoch, epoch: 11, subject: dev.coseKey, seq: 2))
+        XCTAssertFalse(expired.isActive(dev.deviceID), "expired credential"); XCTAssertThrowsError(try expired.validateSessionCredential(enroll.cose.encoded, peerDeviceID: dev.deviceID, claimedPolicyEpoch: 1)) { XCTAssertEqual(($0 as? RelayError)?.code, .expiredObject) }
         try t.add(update: try update(.revoke, epoch: 2, subject: dev.coseKey, seq: 2))
         XCTAssertFalse(t.isActive(dev.deviceID)); XCTAssertEqual(t.policyEpoch, 2)
         XCTAssertThrowsError(try t.validateSessionCredential(enroll.cose.encoded, peerDeviceID: dev.deviceID, claimedPolicyEpoch: 1))

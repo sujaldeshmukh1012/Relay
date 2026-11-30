@@ -146,14 +146,14 @@ public struct MergeResult: Sendable {
 
 public enum Merge {
     /// Merge(A,B) = Eval(contract, E_A ∪ E_B, C_A ∪ C_B, I_A ∪ I_B, T, X). Claimed completion and reductions are not inputs.
-    /// PROOF_CAPSULE carries no invalidation list (ISSUES IOS-009), so invalidations come from the caller (all known).
+    /// Caller-supplied invalidations are united with the invalidation IDs carried by the input capsules.
     public static func merge(contract: Contract, capsules: [ProofCapsule], objects: [Data: SignedObject], invalidations: [SignedObject], trust: WorkspaceTrust) throws -> MergeResult {
         guard capsules.count >= 2, capsules.count <= 16 else { throw RelayError(.limitExceeded, "merge needs 2..16 capsules") }
         guard capsules.allSatisfy({ $0.contractID == contract.contractID }) else { throw RelayError(.incompatibleContract, "capsules for different contracts") }
         let ctx = capsules[0].context
         guard capsules.allSatisfy({ $0.context.encoded == ctx.encoded }) else { throw RelayError(.incompatibleEvaluationContext, "different evaluation contexts") }
         let ev = Set(capsules.flatMap { $0.evidenceIDs }), cov = Set(capsules.flatMap { $0.coverageIDs })
-        let capsuleInv = try Set(capsules.flatMap { $0.invalidationIDs }).sorted { $0.lexicographicallyPrecedes($1) }.compactMap { id -> SignedObject? in objects[id] }
+        let capsuleInv = Set(capsules.flatMap { $0.invalidationIDs }).sorted { $0.lexicographicallyPrecedes($1) }.compactMap { id -> SignedObject? in objects[id] }
         func fetch(_ id: Data) throws -> SignedObject {
             guard let o = objects[id] else { throw RelayError(.missingDependency, "merge input \(id.hex.prefix(8)) unavailable") }; return o
         }
@@ -164,7 +164,11 @@ public enum Merge {
         guard eval.problem == nil else { throw RelayError(.invalidObject, eval.problem!) }
         let parents = capsules.map { $0.objectID }.sorted { $0.lexicographicallyPrecedes($1) }
         // spec/05 12.9: the merge capsule is the canonical Eval residual over the unions and has no parent capsule IDs
-        let payload = try ProofCapsule.payload(contract: contract, evaluation: eval, context: ctx, parents: [])
+        let required = [contract.contractID] + atoms.compactMap { try? EvidenceAtom(object: $0).authorizationContext }
+        let payload = try ProofCapsule.payload(contractID: contract.contractID, contractVersion: contract.version, context: ctx,
+                                               residual: eval.residual, satisfied: eval.satisfiedNodeIDs, requiredDependencies: required,
+                                               conflicts: eval.conflictingEvidence, coverage: Array(cov), evidence: Array(ev),
+                                               invalidations: eval.activeInvalidations, parents: [])
         return MergeResult(evaluation: eval, capsulePayload: payload, unionEvidence: ev.sorted { $0.lexicographicallyPrecedes($1) },
                            unionCoverage: cov.sorted { $0.lexicographicallyPrecedes($1) }, unionInvalidations: eval.activeInvalidations, inputCapsuleIDs: parents)
     }

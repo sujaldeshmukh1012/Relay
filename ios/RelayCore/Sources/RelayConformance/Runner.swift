@@ -34,6 +34,9 @@ public final class GoldenVectorRunner {
         catch let e as RelayError { results.append(ConformanceResult(category: category, name: name, passed: e.code == code, detail: e.code == code ? "" : "expected \(code.symbol) got \(e)")) }
         catch { results.append(ConformanceResult(category: category, name: name, passed: false, detail: "threw non-RelayError \(error)")) }
     }
+    func recordFailure(_ name: String, _ error: Error) {
+        results.append(ConformanceResult(category: category, name: name, passed: false, detail: "\(error)"))
+    }
 
     func load(_ name: String) throws -> [String: Any] {
         let d = try Data(contentsOf: dir.appendingPathComponent(name))

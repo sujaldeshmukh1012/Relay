@@ -145,7 +145,9 @@ int relay_expr_encode(const relay_expr *ex, const uint8_t *repl, uint8_t *out, s
     if (nd->raw) relay_w_raw(&w, nd->raw, nd->rawn);
     i++;
   }
-  if (w.ovf) return RELAY_L_BUFFER; *n = w.len; return 0;
+  if (w.ovf) return RELAY_L_BUFFER;
+  *n = w.len;
+  return 0;
 }
 
 /* ============================ object -> structures ============================ */
@@ -167,9 +169,11 @@ int relay_evalctx_read(relay_cur c, relay_evalctx *x) {
   if (!rc_uint(&c, &k) || k != 0) return RELAY_E_INVALID_OBJECT;
   { const uint8_t *sp; size_t sn; if (!rc_span(&c, &sp, &sn) || !read_scope(c, &sid, &x->ents, &ne)) return RELAY_E_INVALID_OBJECT; rc_skip(&c); memcpy(x->scope_id, sid, 32); x->nents = ne; }
   if (!rc_uint(&c, &k) || k != 1 || !relay_epoch_read(&c, &x->epoch)) return RELAY_E_INVALID_OBJECT;
-  if (!rc_uint(&c, &k) || k != 2 || !rc_uint(&c, &u) || u > 2) return RELAY_E_INVALID_OBJECT; x->conf = (uint8_t)u;
+  if (!rc_uint(&c, &k) || k != 2 || !rc_uint(&c, &u) || u > 2) return RELAY_E_INVALID_OBJECT;
+  x->conf = (uint8_t)u;
   if (!rc_uint(&c, &k) || k != 3 || !rc_uint(&c, &x->policy_epoch)) return RELAY_E_INVALID_OBJECT;
-  if (!rc_uint(&c, &k) || k != 4 || !rc_bstr(&c, &p, &l) || l != 32) return RELAY_E_INVALID_OBJECT; memcpy(x->trust, p, 32);
+  if (!rc_uint(&c, &k) || k != 4 || !rc_bstr(&c, &p, &l) || l != 32) return RELAY_E_INVALID_OBJECT;
+  memcpy(x->trust, p, 32);
   return 0;
 }
 static void write_evalctx(relay_w *w, const relay_evalctx *x) {
@@ -204,7 +208,8 @@ int relay_cov_from_object(const relay_env *e, const uint8_t oid[32], relay_cov *
   if (e->type != RELAY_MT_COVERAGE_ATTESTATION) return RELAY_E_INVALID_OBJECT;
   relay_cur f; const relay_cur *pl = &e->payload; const uint8_t *sid; memset(c, 0, sizeof *c);
   memcpy(c->id, oid, 32); memcpy(c->ws, e->ws, 32); memcpy(c->source, map_bstr(pl, 0), 32);
-  if (!rc_map_find(pl, 1, &f) || !read_scope(f, &sid, &c->ents, &c->nents)) return RELAY_E_INVALID_OBJECT; memcpy(c->scope_id, sid, 32);
+  if (!rc_map_find(pl, 1, &f) || !read_scope(f, &sid, &c->ents, &c->nents)) return RELAY_E_INVALID_OBJECT;
+  memcpy(c->scope_id, sid, 32);
   c->seq_start = map_uint(pl, 2); c->seq_end = map_uint(pl, 3);
   if (!rc_map_find(pl, 4, &f) || !relay_epoch_read(&f, &c->es)) return RELAY_E_INVALID_OBJECT;
   if (!rc_map_find(pl, 5, &f) || !relay_epoch_read(&f, &c->ee)) return RELAY_E_INVALID_OBJECT;
@@ -215,8 +220,11 @@ int relay_inval_from_object(const relay_env *e, const uint8_t oid[32], relay_inv
   if (e->type != RELAY_MT_INVALIDATION) return RELAY_E_INVALID_OBJECT;
   relay_cur f; const uint8_t *sid; relay_cur ec; uint8_t ne; memset(v, 0, sizeof *v);
   memcpy(v->id, oid, 32); memcpy(v->issuer, e->origin, 32);
-  if (!rc_map_find(&e->payload, 0, &f)) return RELAY_E_INVALID_OBJECT; v->targets = f; { size_t n; rc_arr(&f, &n); v->ntargets = (uint8_t)n; }
-  if (!rc_map_find(&e->payload, 1, &f) || !read_scope(f, &sid, &ec, &ne)) return RELAY_E_INVALID_OBJECT; memcpy(v->scope_id, sid, 32);
+  if (!rc_map_find(&e->payload, 0, &f)) return RELAY_E_INVALID_OBJECT;
+  v->targets = f;
+  { size_t n; rc_arr(&f, &n); v->ntargets = (uint8_t)n; }
+  if (!rc_map_find(&e->payload, 1, &f) || !read_scope(f, &sid, &ec, &ne)) return RELAY_E_INVALID_OBJECT;
+  memcpy(v->scope_id, sid, 32);
   if (!rc_map_find(&e->payload, 4, &f) || !relay_epoch_read(&f, &v->eff)) return RELAY_E_INVALID_OBJECT;
   return 0;
 }
@@ -380,7 +388,8 @@ static int cov_state(ectx *c, const uint8_t *src, const uint8_t *ent) {
     if (v->nents && !ent_in(v->ents, v->nents, ent)) continue;
     if (v->es.kind != c->x->epoch.kind || v->ee.kind != c->x->epoch.kind || c->x->epoch.value < v->es.value || c->x->epoch.value > v->ee.value) continue;
     idset_add(c->r->coverage_ids, &c->r->n_cov, v->id);
-    if (v->ngaps == 0) return 1; st = 2;
+    if (v->ngaps == 0) return 1;
+    st = 2;
   }
   return st;
 }
@@ -441,7 +450,8 @@ static uint8_t eval_leaf(ectx *c, const relay_xnode *nd, uint8_t *bok, uint64_t 
   switch (nd->op) {
     case RELAY_OP_CONST: return nd->cval;
     case RELAY_OP_PRESENT: sel_read(&a, &ent, &pred); resolve(c, ent, pred, &rr);
-      if (rr.status == 2) return RELAY_V_CONFLICT; if (rr.status == 1) return RELAY_V_TRUE;
+      if (rr.status == 2) return RELAY_V_CONFLICT;
+      if (rr.status == 1) return RELAY_V_TRUE;
       return closed_world(c, pred, ent) ? RELAY_V_FALSE : RELAY_V_UNKNOWN;
     case RELAY_OP_FRESH: return eval_fresh(c, nd, bok, bnd);
     case RELAY_OP_AUTH_SOURCE: { uint64_t role; sel_read(&a, &ent, &pred); rc_uint(&a, &role); resolve(c, ent, pred, &rr);
@@ -517,7 +527,8 @@ size_t relay_idset_union(const uint8_t (*a)[32], size_t na, const uint8_t (*b)[3
     int c = i >= na ? 1 : j >= nb ? -1 : memcmp(a[i], b[j], 32);
     const uint8_t *src = c <= 0 ? a[i] : b[j];
     if (n == 0 || memcmp(out[n - 1], src, 32)) { memcpy(out[n], src, 32); n++; }
-    if (c <= 0) i++; if (c >= 0) j++;
+    if (c <= 0) i++;
+    if (c >= 0) j++;
   }
   return n;
 }
@@ -590,7 +601,9 @@ int relay_encode_verification_result(const relay_contract *k, const relay_evalct
   relay_w_uint(&w, 7); w_ids(&w, r->conflict_ids, r->n_conf);
   relay_w_uint(&w, 8); relay_w_null(&w);
   relay_w_uint(&w, 9); relay_w_epoch(&w, &r->freshness_boundary);
-  if (w.ovf) return RELAY_L_BUFFER; *n = w.len; return 0;
+  if (w.ovf) return RELAY_L_BUFFER;
+  *n = w.len;
+  return 0;
 }
 
 /* ============================ capsules (spec/05 s12.9) ============================ */
@@ -620,5 +633,7 @@ int relay_capsule_encode(const relay_contract *k, const relay_evalctx *x, const 
   relay_w_uint(&w, 9); w_ids32(&w, sp->cov, sp->ncov); relay_w_uint(&w, 10); w_ids32(&w, sp->ev, sp->nev);
   relay_w_uint(&w, 11); w_ids32(&w, sp->par, sp->npar); relay_w_uint(&w, 12); relay_w_null(&w);
   relay_w_uint(&w, 13); relay_w_uint(&w, sp->hops); relay_w_uint(&w, 14); w_ids32(&w, sp->inv, sp->ninv);
-  if (w.ovf) return RELAY_L_BUFFER; *n = w.len; return 0;
+  if (w.ovf) return RELAY_L_BUFFER;
+  *n = w.len;
+  return 0;
 }

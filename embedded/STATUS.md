@@ -8,7 +8,7 @@ Date: 2026-11-30. Author: Agent 03 (embedded). Scope: `embedded/` only (plus app
 |---|---|
 | `relay_core/` portable C11 library | **Built and tested on the host** (macOS arm64, Apple clang 21, OpenSSL 3.6.3 backend). |
 | `host_tests/` ctest harness | **Built and run**: 446 checks, 0 failures (also clean under ASan+UBSan). |
-| `firmware/` ESP-IDF + NimBLE project | **Written but UNBUILT and UNTESTED.** ESP-IDF was not installed and there is no ESP32 hardware. Nothing in `firmware/` or the mbedTLS backend (`relay_core/crypto/relay_crypto_mbedtls.c`) has been compiled by anyone. |
+| `firmware/` ESP-IDF + NimBLE project | **Compiles and links under PlatformIO (espressif32 6.12.0, ESP-IDF 5.5.0) for ESP32-S3 (LCDwiki ES3C40P, N16R8). Flashed and booted once on the real board (2026-11-29): reaches READY and starts advertising; see `conformance/embedded-esp32s3-boot-2026-11-29.md`. Nothing beyond boot is verified.** mbedTLS backend and NimBLE glue compiled once, 2026-11-29: RAM 157,904 B static (48.2% of 327,680 B), flash 658,269 B (31.4% of 2 MiB factory partition). These are link-time figures, not runtime heap measurements. |
 | Physical BLE, NVS/flash, NimBLE, iOS/Android interop | **Not tested at all.** |
 | Measured ESP32 RAM/flash/throughput | **Not measured.** Host `sizeof`/`size` figures below are estimates only, and they exceed the 64 KiB target. |
 
@@ -129,3 +129,22 @@ Provisioning (needed before any peer will authenticate; format is this implement
 3. Run `core/conformance/scenarios/ios-android-esp32.md` with iOS central -> ESP32 and Android central -> ESP32 at the negotiated ATT value (also force MTU 23 -> ATT value 20). Record device/OS/firmware versions, object ids and traces in `conformance/` under the categories "physical BLE" and "cross-platform" (both currently empty).
 4. Power-cycle the ESP32 mid-transfer and confirm resume from the durable offset; disconnect/reconnect in both chronological orders; fill the log to confirm 1204 and that trust/identity survive.
 5. Measure on target (not done): peak heap/DRAM, `idf.py size` for the relay component, indication throughput, flash wear.
+
+## PlatformIO build (ES3C40P target)
+
+Target board: LCDwiki 4.0inch ESP32-S3 Display (ESP32-S3 N16R8: 16 MB flash, 8 MB OPI PSRAM; ST7796S SPI LCD, FT6336U touch). Pins per vendor page (display IO10/11/12/13/46, backlight IO45, touch I2C IO15/16, UART0 IO43/44); the SD pin map was ambiguous on the page and is unused.
+
+```
+cd embedded/firmware
+pio run                  # -> .pio/build/es3c40p/{bootloader,partitions,firmware}.bin
+pio run -t upload        # untested: no board connected when this was written
+pio device monitor       # 115200; expect "READY:" and `relay-identity <hex>`
+```
+
+Files: `platformio.ini`, `partitions_s3.csv` (2 MiB factory + 256 KiB `relaylog` at 0x210000), `sdkconfig.defaults` (S3, 16 MB QIO flash, OPI PSRAM 80 MHz, NimBLE peripheral-only). Not yet done: console path (UART0 via USB bridge vs native USB-JTAG is unconfirmed for this board), display status screen (LVGL stub is still off), BLE advertising check with a scanner, any measurement of runtime heap. Build success is not evidence of correct BLE or flash behaviour.
+
+## On-device UI (design.md s4.2/s9)
+
+`main/relay_display.c` (ST7796S + FT6336U + LVGL 9.2.2 task, pins per vendor wiki, init per vendor `ST7796_Init.txt`) and `main/relay_ui.c` (Home launcher, Missions, Network, Messages, System; light tokens from design.md s3.2; midnight header; values only from `relay_status_get`). LVGL is a managed component (`main/idf_component.yml`) and draws from PSRAM-backed `malloc`. Build result 2026-11-30: RAM 158,976 B static, flash 991,921 B (47.3% of the 2 MiB app partition).
+
+**User-reported 2026-11-30: flashed on the real ES3C40P, display works and shows all intended screens/info (no photo or log recorded; touch behaviour and orientation not separately reported).** Still unverified: MADCTL orientation (`MADCTL_PORTRAIT`), whether colours/inversion are right, touch axis mapping (`TOUCH_SWAP_XY/FLIP_X/FLIP_Y`), touch address 0x38, 40 MHz SPI, internal-RAM headroom for the 2x12.8 KB draw buffers next to NimBLE. Not implemented: dark mode, mission detail / Proof Path, evidence capture, hardware-button navigation, the contract title (the device shows the short contract id because it does not decode titles). The Messages screen is an honest "not available" state.

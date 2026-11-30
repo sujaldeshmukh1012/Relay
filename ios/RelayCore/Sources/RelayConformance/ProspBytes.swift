@@ -28,7 +28,7 @@ extension GoldenVectorRunner {
                       obj.objectID == h(o["object_id_hex"]) && obj.origin == h(o["origin"]) && obj.envelope.sequence == UInt64(o["sequence"] as? Int ?? -1)
                       && Int(obj.messageType) == (o["message_type"] as? Int ?? -1) && obj.envelope.workspaceID == ws
                       && obj.objectBytes == h(o["immutable_object_hex"]) && obj.cose.encoded == h(o["cose_sign1_hex"]) && obj.transferRecord.count <= 4096)
-            } catch { results.append(ConformanceResult(category: category, name: "bytes: \(name) transfer record parse/verify", passed: false, detail: "\(error)")) }
+            } catch { recordFailure("bytes: \(name) transfer record parse/verify", error) }
         }
         guard objs.count == defs.count else { return }
         func O(_ n: String) -> SignedObject { objs[n]! }
@@ -98,7 +98,7 @@ extension GoldenVectorRunner {
                 let pc = try ProofCapsule(object: cap)
                 check("bytes: \(capN) cites exactly the expected evidence, contract and ENROLL dependencies, no conflicts/coverage/invalidations", pc.evidenceIDs == ids && pc.invalidationIDs.isEmpty && pc.conflictIDs.isEmpty && pc.coverageIDs.isEmpty
                       && pc.requiredDependencies == Set([O("contract").objectID] + ids.compactMap { byID[$0] }.compactMap { (try? EvidenceAtom(object: $0))?.authorizationContext }).sorted { $0.lexicographicallyPrecedes($1) })
-            } catch { results.append(ConformanceResult(category: category, name: "bytes: \(capN) via \(redN ?? "-")", passed: false, detail: "\(error)")) }
+            } catch { recordFailure("bytes: \(capN) via \(redN ?? "-")", error) }
         }
         // negative reduction cases from the vector's own objects
         do {
@@ -114,7 +114,7 @@ extension GoldenVectorRunner {
                 try Reduction.verify(reduction: mutate(3, .bytes(Hash.sha256(contract.expression.encoded))), parent: p1, contract: contract, objects: byID, trust: trust) }
             expectError("bytes: reduction with a different evaluation context is rejected -> INCOMPATIBLE_EVALUATION_CONTEXT", .incompatibleEvaluationContext) {
                 var c2 = ctx; c2.policyEpoch += 1; try Reduction.verify(reduction: mutate(2, c2.cbor), parent: p1, contract: contract, objects: byID, trust: trust) }
-        } catch { results.append(ConformanceResult(category: category, name: "bytes: negative reduction setup", passed: false, detail: "\(error)")) }
+        } catch { recordFailure("bytes: negative reduction setup", error) }
         // merges
         let inv = O("invalidation_c")
         for (mN, cN, invs) in [("merge_m1", "capsule_merge_no_invalidation", [SignedObject]()), ("merge_m2", "capsule_merge_with_invalidation", [inv])] {
@@ -128,7 +128,7 @@ extension GoldenVectorRunner {
                 let mp = try Merge.mergePayload(contract: contract, context: ctx, result: r, resultingCapsuleID: want.objectID)
                 check("bytes: \(mN) PROOF_MERGE payload regenerated equals the vector payload", CBOREncoder.encode(mp) == CBOREncoder.encode(O(mN).payload))
                 check("bytes: \(mN) state/residual equal the vector stage", r.evaluation.residualBytes == h(((pb["stages"] as? [[String: Any]])?.first { ($0["name"] as? String) == (invs.isEmpty ? "merge_no_invalidation" : "merge_with_invalidation") })?["residual_hex"]))
-            } catch { results.append(ConformanceResult(category: category, name: "bytes: \(mN)", passed: false, detail: "\(error)")) }
+            } catch { recordFailure("bytes: \(mN)", error) }
         }
         // merge associativity over the vector's capsules (grouped two ways) at the evidence-set level
         check("bytes: merge associativity: (p1,p2) then p3 == p1 then (p2,p3) == flat, all equal canonical residual") {
@@ -149,7 +149,7 @@ extension GoldenVectorRunner {
             let e = evalWith([O("evidence_a").objectID, O("evidence_b").objectID, O("evidence_c").objectID])
             let mine = try ResultPayload.make(contractID: O("contract").objectID, context: ctx, evaluation: e, residualCapsuleID: nil)
             check("bytes: VERIFICATION_RESULT regenerated (state SUPPORTED, root TRUE, evidence ids, freshness_boundary = B.observed + 60000 ms) equals the vector payload", CBOREncoder.encode(mine) == CBOREncoder.encode(O("result_supported").payload))
-        } catch { results.append(ConformanceResult(category: category, name: "bytes: VERIFICATION_RESULT", passed: false, detail: "\(error)")) }
+        } catch { recordFailure("bytes: VERIFICATION_RESULT", error) }
     }
 
     func check(_ name: String, _ body: () throws -> Bool) { check(name, (try? body()) ?? false) }

@@ -1,4 +1,0 @@
-module RelayConformance {
-header "RelayConformance-Swift.h"
-export *
-}

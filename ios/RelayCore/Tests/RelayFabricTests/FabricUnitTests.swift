@@ -77,10 +77,10 @@ final class FabricUnitTests: XCTestCase {
     func testCreditRules() throws {
         var send = SendCredit()
         XCTAssertThrowsError(try send.consume(1)) { XCTAssertEqual(($0 as? RelayError)?.code, .flowControlViolation) }
-        send.grant(100); try send.consume(64); XCTAssertEqual(send.available, 36)
-        XCTAssertThrowsError(try send.consume(37)); send.refund(64); XCTAssertEqual(send.available, 100)
+        send.raise(to: 100); try send.consume(64); XCTAssertEqual(send.available, 36)
+        XCTAssertThrowsError(try send.consume(37)); send.raise(to: 100); XCTAssertEqual(send.available, 36, "repeated cumulative credit is ignored")
         var recv = ReceiveCredit(); XCTAssertThrowsError(try recv.consume(1))
-        recv.grant(100); try recv.consume(70); XCTAssertEqual(recv.outstanding, 30); XCTAssertThrowsError(try recv.consume(31))
+        recv.raise(to: 100); try recv.consume(70); XCTAssertEqual(recv.outstanding, 30); XCTAssertThrowsError(try recv.consume(31))
         // status codec
         let st = CreditStatus(sessionID: 5, creditBytes: 1024, maxConcurrent: 1, acks: [TransferAckEntry(transferID: tid, contiguousOffset: 64, missing: [100..<120, 150..<151])])
         XCTAssertEqual(try CreditStatus.decode(st.encode()), st)

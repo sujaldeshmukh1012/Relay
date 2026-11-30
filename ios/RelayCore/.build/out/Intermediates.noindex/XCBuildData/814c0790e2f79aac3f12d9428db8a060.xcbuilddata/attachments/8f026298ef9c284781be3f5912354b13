@@ -1,4 +1,0 @@
-module RelayStore {
-header "RelayStore-Swift.h"
-export *
-}

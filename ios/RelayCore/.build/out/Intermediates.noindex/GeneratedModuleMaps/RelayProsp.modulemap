@@ -1,4 +1,0 @@
-module RelayProsp {
-header "RelayProsp-Swift.h"
-export *
-}

@@ -41,18 +41,24 @@ int relay_caps_encode(const relay_caps *c, uint8_t *out, size_t cap, size_t *n) 
   relay_w_uint(&w, 15); relay_w_uint(&w, c->crypto_profiles); relay_w_uint(&w, 16); relay_w_uint(&w, c->storage_flags);
   relay_w_uint(&w, 17); relay_w_uint(&w, c->intelligence_flags); relay_w_uint(&w, 18); relay_w_uint(&w, c->optional_capabilities);
   relay_w_uint(&w, 19); relay_w_uint(&w, c->manifest_epoch);
-  if (w.ovf) return RELAY_L_BUFFER; *n = w.len; return 0;
+  if (w.ovf) return RELAY_L_BUFFER;
+  *n = w.len;
+  return 0;
 }
 int relay_caps_decode(relay_cur pl, relay_caps *c) {
   relay_cur f; uint64_t u; const uint8_t *p; size_t n; memset(c, 0, sizeof *c);
 #define U(k, dst, T) if (!rc_map_find(&pl, k, &f) || !rc_uint(&f, &u)) return RELAY_E_INVALID_OBJECT; dst = (T)u;
-  if (!rc_map_find(&pl, 0, &f) || !rc_bstr(&f, &p, &n)) return RELAY_E_INVALID_OBJECT; memcpy(c->device_id, p, 32);
-  if (!rc_map_find(&pl, 1, &f) || !rc_arr(&f, &n) || n > 4) return RELAY_E_LIMIT_EXCEEDED; c->nprofiles = (uint8_t)n;
+  if (!rc_map_find(&pl, 0, &f) || !rc_bstr(&f, &p, &n)) return RELAY_E_INVALID_OBJECT;
+  memcpy(c->device_id, p, 32);
+  if (!rc_map_find(&pl, 1, &f) || !rc_arr(&f, &n) || n > 4) return RELAY_E_LIMIT_EXCEEDED;
+  c->nprofiles = (uint8_t)n;
   for (size_t i = 0; i < n; i++) { rc_uint(&f, &u); c->profile_ids[i] = (uint16_t)u; }
-  if (!rc_map_find(&pl, 2, &f) || !rc_bstr(&f, &p, &n)) return RELAY_E_INVALID_OBJECT; memcpy(c->msg_types, p, 97);
+  if (!rc_map_find(&pl, 2, &f) || !rc_bstr(&f, &p, &n)) return RELAY_E_INVALID_OBJECT;
+  memcpy(c->msg_types, p, 97);
   U(3, c->supported_transports, uint32_t) U(4, c->available_transports, uint32_t) U(5, c->connection_roles, uint8_t) U(6, c->max_frag, uint16_t)
   U(7, c->max_object_record, uint32_t) U(8, c->max_connections, uint8_t)
-  if (!rc_map_find(&pl, 9, &f) || !rc_bstr(&f, &p, &n)) return RELAY_E_INVALID_OBJECT; memcpy(c->operator_bits, p, 2);
+  if (!rc_map_find(&pl, 9, &f) || !rc_bstr(&f, &p, &n)) return RELAY_E_INVALID_OBJECT;
+  memcpy(c->operator_bits, p, 2);
   U(10, c->max_nodes, uint16_t) U(11, c->max_depth, uint8_t) U(12, c->max_obligations, uint16_t) U(13, c->max_dependencies, uint16_t)
   U(14, c->max_inventory, uint16_t) U(15, c->crypto_profiles, uint16_t) U(16, c->storage_flags, uint16_t) U(17, c->intelligence_flags, uint16_t)
   U(18, c->optional_capabilities, uint32_t) U(19, c->manifest_epoch, uint64_t)

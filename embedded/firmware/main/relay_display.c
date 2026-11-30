@@ -1,0 +1,134 @@
+/* Display + touch + LVGL task for the LCDwiki 4.0inch ESP32-S3 Display (ES3C40P).
+ * ST7796S 320x480 over 4-wire SPI; FT6336U capacitive touch over I2C. Pins from the vendor wiki:
+ *   LCD  CS=10 D/C=46 SCK=12 MOSI=11 (MISO 13 unused) BL=45; LCD reset is tied to the chip EN line (no GPIO).
+ *   Touch SDA=16 SCL=15 RST=18 INT=17 (INT not used: polled).
+ * STATUS: compiled only. Orientation (MADCTL) and touch axis mapping are UNVERIFIED on hardware; adjust the macros below if the
+ * image is mirrored or taps land in the wrong place. Init sequence follows the vendor ST7796_Init.txt. */
+#include "sdkconfig.h"
+#include "relay_esp.h"
+#if CONFIG_RELAY_ENABLE_LVGL
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "esp_heap_caps.h"
+#include "driver/gpio.h"
+#include "driver/spi_master.h"
+#include "driver/i2c_master.h"
+#include "esp_lcd_panel_io.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "lvgl.h"
+#include "draw/sw/lv_draw_sw.h"
+
+#define PIN_CS 10
+#define PIN_DC 46
+#define PIN_SCK 12
+#define PIN_MOSI 11
+#define PIN_BL 45
+#define PIN_TP_SDA 16
+#define PIN_TP_SCL 15
+#define PIN_TP_RST 18
+#define LCD_W 320
+#define LCD_H 480
+#define MADCTL_PORTRAIT 0x48          /* MX | BGR, vendor init default */
+#define TOUCH_SWAP_XY 0
+#define TOUCH_FLIP_X 0
+#define TOUCH_FLIP_Y 0
+#define BUF_LINES 20
+
+static const char *TAG = "relay_display";
+static esp_lcd_panel_io_handle_t s_io;
+static i2c_master_dev_handle_t s_tp;
+static lv_display_t *s_disp;
+
+void relay_ui_start(void);   /* relay_ui.c, called from the LVGL task */
+
+static void cmd(uint8_t c, const uint8_t *d, size_t n) { esp_lcd_panel_io_tx_param(s_io, c, d, n); }
+#define CMD(c, ...) do { const uint8_t _d[] = { __VA_ARGS__ }; cmd(c, _d, sizeof _d); } while (0)
+#define CMD0(c) cmd(c, NULL, 0)
+
+static void st7796_init(void) {
+  CMD(0xF0, 0xC3); CMD(0xF0, 0x96); CMD(0x36, MADCTL_PORTRAIT); CMD(0x3A, 0x05);
+  CMD(0xB0, 0x80); CMD(0xB6, 0x00, 0x02); CMD(0xB5, 0x02, 0x03, 0x00, 0x04); CMD(0xB1, 0x80, 0x10); CMD(0xB4, 0x00);
+  CMD(0xB7, 0xC6); CMD(0xC5, 0x1C); CMD(0xE4, 0x31); CMD(0xE8, 0x40, 0x8A, 0x00, 0x00, 0x29, 0x19, 0xA5, 0x33); CMD(0xC2, 0xA7);
+  CMD(0xE0, 0xF0, 0x09, 0x13, 0x12, 0x12, 0x2B, 0x3C, 0x44, 0x4B, 0x1B, 0x18, 0x17, 0x1D, 0x21);
+  CMD(0xE1, 0xF0, 0x09, 0x13, 0x0C, 0x0D, 0x27, 0x3B, 0x44, 0x4D, 0x0B, 0x17, 0x17, 0x1D, 0x21);
+  CMD0(0x21);                                   /* display inversion on (IPS panel) */
+  CMD(0xF0, 0x3C); CMD(0xF0, 0x69);
+  CMD0(0x13); CMD0(0x11); vTaskDelay(pdMS_TO_TICKS(120)); CMD0(0x29); vTaskDelay(pdMS_TO_TICKS(20));
+}
+
+static bool color_done(esp_lcd_panel_io_handle_t io, esp_lcd_panel_io_event_data_t *e, void *ctx) {
+  lv_display_flush_ready((lv_display_t *)ctx); return false;
+}
+static void flush_cb(lv_display_t *d, const lv_area_t *a, uint8_t *px) {
+  uint32_t w = a->x2 - a->x1 + 1, h = a->y2 - a->y1 + 1;
+  lv_draw_sw_rgb565_swap(px, w * h);           /* SPI is big-endian RGB565 */
+  CMD(0x2A, (uint8_t)(a->x1 >> 8), (uint8_t)a->x1, (uint8_t)(a->x2 >> 8), (uint8_t)a->x2);
+  CMD(0x2B, (uint8_t)(a->y1 >> 8), (uint8_t)a->y1, (uint8_t)(a->y2 >> 8), (uint8_t)a->y2);
+  esp_lcd_panel_io_tx_color(s_io, 0x2C, px, w * h * 2);   /* color_done -> flush_ready */
+}
+
+static void touch_read_cb(lv_indev_t *i, lv_indev_data_t *data) {
+  uint8_t reg = 0x02, b[5];
+  data->state = LV_INDEV_STATE_RELEASED;
+  if (!s_tp || i2c_master_transmit_receive(s_tp, &reg, 1, b, sizeof b, 20) != ESP_OK) return;
+  if ((b[0] & 0x0F) == 0 || (b[0] & 0x0F) > 2) return;
+  int x = ((b[1] & 0x0F) << 8) | b[2], y = ((b[3] & 0x0F) << 8) | b[4];
+#if TOUCH_SWAP_XY
+  { int t = x; x = y; y = t; }
+#endif
+#if TOUCH_FLIP_X
+  x = LCD_W - 1 - x;
+#endif
+#if TOUCH_FLIP_Y
+  y = LCD_H - 1 - y;
+#endif
+  if (x < 0) { x = 0; }
+  if (x >= LCD_W) { x = LCD_W - 1; }
+  if (y < 0) { y = 0; }
+  if (y >= LCD_H) { y = LCD_H - 1; }
+  data->point.x = x; data->point.y = y; data->state = LV_INDEV_STATE_PRESSED;
+}
+static uint32_t tick_cb(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
+
+static void display_task(void *arg) {
+  /* backlight on */
+  gpio_config_t bl = { .pin_bit_mask = 1ULL << PIN_BL, .mode = GPIO_MODE_OUTPUT }; gpio_config(&bl);
+  /* SPI + panel IO */
+  spi_bus_config_t bus = { .mosi_io_num = PIN_MOSI, .miso_io_num = -1, .sclk_io_num = PIN_SCK, .quadwp_io_num = -1, .quadhd_io_num = -1,
+                           .max_transfer_sz = LCD_W * BUF_LINES * 2 + 8 };
+  if (spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_CH_AUTO) != ESP_OK) { ESP_LOGE(TAG, "spi init failed"); vTaskDelete(NULL); }
+  esp_lcd_panel_io_spi_config_t io = { .cs_gpio_num = PIN_CS, .dc_gpio_num = PIN_DC, .spi_mode = 0, .pclk_hz = 40 * 1000 * 1000,
+                                       .trans_queue_depth = 4, .lcd_cmd_bits = 8, .lcd_param_bits = 8 };
+  if (esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST, &io, &s_io) != ESP_OK) { ESP_LOGE(TAG, "panel io failed"); vTaskDelete(NULL); }
+  st7796_init();
+  gpio_set_level(PIN_BL, 1);
+  /* touch (optional: UI still draws if it is absent) */
+  i2c_master_bus_handle_t bus_i2c; i2c_master_bus_config_t ic = { .i2c_port = I2C_NUM_0, .sda_io_num = PIN_TP_SDA, .scl_io_num = PIN_TP_SCL,
+    .clk_source = I2C_CLK_SRC_DEFAULT, .glitch_ignore_cnt = 7, .flags.enable_internal_pullup = true };
+  gpio_config_t rst = { .pin_bit_mask = 1ULL << PIN_TP_RST, .mode = GPIO_MODE_OUTPUT }; gpio_config(&rst);
+  gpio_set_level(PIN_TP_RST, 0); vTaskDelay(pdMS_TO_TICKS(10)); gpio_set_level(PIN_TP_RST, 1); vTaskDelay(pdMS_TO_TICKS(120));
+  if (i2c_new_master_bus(&ic, &bus_i2c) == ESP_OK) {
+    i2c_device_config_t dc = { .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = 0x38, .scl_speed_hz = 400000 };
+    if (i2c_master_bus_add_device(bus_i2c, &dc, &s_tp) != ESP_OK) { s_tp = NULL; ESP_LOGW(TAG, "touch device add failed"); }
+  } else ESP_LOGW(TAG, "touch bus init failed");
+  /* LVGL */
+  lv_init(); lv_tick_set_cb(tick_cb);
+  s_disp = lv_display_create(LCD_W, LCD_H);
+  size_t bsz = LCD_W * BUF_LINES * 2;
+  void *b1 = heap_caps_malloc(bsz, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL), *b2 = heap_caps_malloc(bsz, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+  if (!b1 || !b2) { ESP_LOGE(TAG, "draw buffer alloc failed"); vTaskDelete(NULL); }
+  lv_display_set_buffers(s_disp, b1, b2, bsz, LV_DISPLAY_RENDER_MODE_PARTIAL);
+  lv_display_set_color_format(s_disp, LV_COLOR_FORMAT_RGB565);
+  lv_display_set_flush_cb(s_disp, flush_cb);
+  const esp_lcd_panel_io_callbacks_t cbs = { .on_color_trans_done = color_done };
+  esp_lcd_panel_io_register_event_callbacks(s_io, &cbs, s_disp);
+  lv_indev_t *ind = lv_indev_create(); lv_indev_set_type(ind, LV_INDEV_TYPE_POINTER); lv_indev_set_read_cb(ind, touch_read_cb);
+  relay_ui_start();
+  ESP_LOGI(TAG, "display up (touch %s)", s_tp ? "present" : "absent");
+  for (;;) { uint32_t ms = lv_timer_handler(); vTaskDelay(pdMS_TO_TICKS(ms < 5 ? 5 : ms > 30 ? 30 : ms)); }
+}
+void relay_display_start(void) { xTaskCreate(display_task, "relay_display", 8192, NULL, 2, NULL); }
+#else
+void relay_display_start(void) {}
+#endif

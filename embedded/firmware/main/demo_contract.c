@@ -13,6 +13,7 @@ void demo_contract_evaluate_all(relay_node *n) {
   relay_epoch e = { RELAY_EPOCH_WORKSPACE, n->trust.workspace_epoch, 0 };
   for (size_t i = 0; i < nc; i++) {
     relay_eval_out out; int rc = relay_node_evaluate_contract(n, ids[i], &e, RELAY_TC_UNTRUSTED, &out);
+    if (rc == 0) relay_status_set_verdict(ids[i], out.state);
     if (rc == 0) ESP_LOGI(TAG, "contract %02x%02x%02x%02x -> %s", ids[i][0], ids[i][1], ids[i][2], ids[i][3], relay_state_name(out.state));
     else ESP_LOGW(TAG, "contract evaluation rc=%d (%s)", rc, relay_err_name(rc));
   }

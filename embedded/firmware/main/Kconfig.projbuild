@@ -1,9 +1,9 @@
 menu "RELAY"
   config RELAY_ENABLE_LVGL
-    bool "Enable optional LVGL status view (stub)"
-    default n
+    bool "Enable the on-device UI (LVGL, ST7796S 320x480 + FT6336U touch, LCDwiki ES3C40P)"
+    default y
     help
-      Optional and lowest priority. Requires an LVGL display driver component supplied by the board port (none is provided).
+      Display is optional per spec/08: protocol operation never depends on it. Pins are fixed in relay_display.c for the ES3C40P board.
   config RELAY_DEMO_CONTRACT_HOOK
     bool "Evaluate stored MISSION_CONTRACTs after each session and persist VERIFICATION_RESULT"
     default y

@@ -83,9 +83,9 @@ static int emit_cb(void *u, int ch, const uint8_t *v, size_t n) {
   return -5;
 }
 
+static bool s_adv;                                  /* true after a successful advertise start, false while connected */
 static void publish_status(void) {
-  relay_status_t st = { s_node->health, s_link.sess.state, relay_gatt_connected(), s_link.sess.stored_count, s_node->store.nidx, 0, false };
-  relay_status_update(&st);
+  relay_status_publish(s_node, s_link.sess.state, relay_gatt_connected(), s_adv, s_link.sess.stored_count);
 }
 static void relay_worker(void *arg) {
   item_t it; relay_link_io lio = { emit_cb, NULL };
@@ -128,6 +128,7 @@ static void advertise(void) {
   struct ble_gap_adv_params p; memset(&p, 0, sizeof p); p.conn_mode = BLE_GAP_CONN_MODE_UND; p.disc_mode = BLE_GAP_DISC_MODE_GEN;
   int rc = ble_gap_adv_start(s_own_addr, NULL, BLE_HS_FOREVER, &p, gap_event, NULL);
   if (rc && rc != BLE_HS_EALREADY) ESP_LOGE(TAG, "adv_start %d", rc);
+  s_adv = (rc == 0 || rc == BLE_HS_EALREADY);
 }
 static int gap_event(struct ble_gap_event *ev, void *arg) {
   item_t it; memset(&it, 0, 4);
@@ -135,7 +136,7 @@ static int gap_event(struct ble_gap_event *ev, void *arg) {
     case BLE_GAP_EVENT_CONNECT:
       if (ev->connect.status != 0) { advertise(); break; }
       if (s_conn != BLE_HS_CONN_HANDLE_NONE) { ble_gap_terminate(ev->connect.conn_handle, BLE_ERR_REM_USER_CONN_TERM); break; }   /* one connection */
-      s_conn = ev->connect.conn_handle; s_att = 20; s_sub_ctl_ind = s_sub_tx_notify = s_sub_st_notify = false; s_seen_stored = 0;
+      s_conn = ev->connect.conn_handle; s_adv = false; s_att = 20; s_sub_ctl_ind = s_sub_tx_notify = s_sub_st_notify = false; s_seen_stored = 0;
       it.type = IT_CONNECT; xQueueSend(s_q, &it, 0); break;
     case BLE_GAP_EVENT_DISCONNECT:
       s_conn = BLE_HS_CONN_HANDLE_NONE; s_sub_ctl_ind = s_sub_tx_notify = s_sub_st_notify = false; xSemaphoreGive(s_ind_sem);
@@ -155,7 +156,8 @@ static int gap_event(struct ble_gap_event *ev, void *arg) {
 static void on_sync(void) {
   int rc = ble_hs_util_ensure_addr(0); if (rc) { ESP_LOGE(TAG, "ensure_addr %d", rc); return; }
   rc = ble_hs_id_infer_auto(0, &s_own_addr); if (rc) { ESP_LOGE(TAG, "infer_auto %d", rc); return; }
-  advertise();                                         /* last step of automatic initialisation: node is READY, now become discoverable */
+  advertise(); { item_t t; memset(&t, 0, 4); t.type = IT_TICK; xQueueSend(s_q, &t, 0); }   /* publishes the first status snapshot */
+  /* last step of automatic initialisation: node is READY, now become discoverable */
   ESP_LOGI(TAG, "advertising service 7e1a0001-6d4b-4c52-8f21-52454c415931");
 }
 static void on_reset(int reason) { ESP_LOGW(TAG, "host reset %d", reason); }

@@ -78,20 +78,27 @@ int relay_status_encode(const relay_status *s, uint8_t *out, size_t cap, size_t 
     const relay_sack *a = &s->acks[i]; relay_w_arr(&w, 3); relay_w_bstr(&w, a->tid, 16); relay_w_uint(&w, a->contiguous);
     relay_w_arr(&w, a->nmissing); for (uint32_t j = 0; j < a->nmissing; j++) { relay_w_arr(&w, 2); relay_w_uint(&w, a->miss[j][0]); relay_w_uint(&w, a->miss[j][1]); }
   }
-  if (w.ovf) return RELAY_L_BUFFER; *n = w.len; return 0;
+  if (w.ovf) return RELAY_L_BUFFER;
+  *n = w.len;
+  return 0;
 }
 int relay_status_decode(const uint8_t *b, size_t n, relay_status *s) {
   int rc = relay_cbor_validate(b, n, 0); if (rc) return rc;
   relay_cur c = relay_cur_make(b, n); size_t m, k; uint64_t u; const uint8_t *p; size_t pn; memset(s, 0, sizeof *s);
   if (!rc_map(&c, &m) || m != 4) return RELAY_E_INVALID_OBJECT;
-  if (!rc_uint(&c, &u) || u != 0 || !rc_uint(&c, &u) || u > 0xFFFFFFFFu) return RELAY_E_INVALID_OBJECT; s->session_id = (uint32_t)u;
-  if (!rc_uint(&c, &u) || u != 1 || !rc_uint(&c, &u)) return RELAY_E_INVALID_OBJECT; s->credit = u;
-  if (!rc_uint(&c, &u) || u != 2 || !rc_uint(&c, &u) || u > 255) return RELAY_E_INVALID_OBJECT; s->max_concurrent = (uint32_t)u;
+  if (!rc_uint(&c, &u) || u != 0 || !rc_uint(&c, &u) || u > 0xFFFFFFFFu) return RELAY_E_INVALID_OBJECT;
+  s->session_id = (uint32_t)u;
+  if (!rc_uint(&c, &u) || u != 1 || !rc_uint(&c, &u)) return RELAY_E_INVALID_OBJECT;
+  s->credit = u;
+  if (!rc_uint(&c, &u) || u != 2 || !rc_uint(&c, &u) || u > 255) return RELAY_E_INVALID_OBJECT;
+  s->max_concurrent = (uint32_t)u;
   if (!rc_uint(&c, &u) || u != 3 || !rc_arr(&c, &k) || k > 32) return RELAY_E_INVALID_OBJECT;
   for (size_t i = 0; i < k; i++) {
     relay_sack t; size_t a, r; memset(&t, 0, sizeof t);
-    if (!rc_arr(&c, &a) || a != 3 || !rc_bstr(&c, &p, &pn) || pn != 16) return RELAY_E_INVALID_OBJECT; memcpy(t.tid, p, 16);
-    if (!rc_uint(&c, &u) || u > 0xFFFFFFFFu) return RELAY_E_INVALID_OBJECT; t.contiguous = (uint32_t)u;
+    if (!rc_arr(&c, &a) || a != 3 || !rc_bstr(&c, &p, &pn) || pn != 16) return RELAY_E_INVALID_OBJECT;
+    memcpy(t.tid, p, 16);
+    if (!rc_uint(&c, &u) || u > 0xFFFFFFFFu) return RELAY_E_INVALID_OBJECT;
+    t.contiguous = (uint32_t)u;
     if (!rc_arr(&c, &r)) return RELAY_E_INVALID_OBJECT;
     uint64_t prev = 0;
     for (size_t j = 0; j < r; j++) {

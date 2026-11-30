@@ -1,4 +1,0 @@
-module RelayProtocol {
-header "RelayProtocol-Swift.h"
-export *
-}

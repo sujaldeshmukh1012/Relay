@@ -269,7 +269,10 @@ void relay_discovery_temp_id(const relay_identity *id, uint64_t secs, uint8_t ou
 }
 
 static bool aud_includes(const relay_env *e, const uint8_t id[32]) {
-  if (e->aud_n == 0) return true; relay_cur c = e->aud; const uint8_t *p; size_t pn;
+  if (e->aud_n == 0) return true;
+  relay_cur c = e->aud;
+  const uint8_t *p;
+  size_t pn;
   for (size_t i = 0; i < e->aud_n; i++) { if (!rc_bstr(&c, &p, &pn)) return false; if (!memcmp(p, id, 32)) return true; }
   return false;
 }
