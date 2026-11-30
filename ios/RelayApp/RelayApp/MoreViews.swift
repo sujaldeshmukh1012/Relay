@@ -253,6 +253,7 @@ struct SystemPage: View {
     @EnvironmentObject var model: AppModel
     @State private var blob = ""
     @State private var showImport = false
+    @State private var importMsg = ""
     var body: some View {
         Page(title: "Settings & team") {
             Card {
@@ -302,7 +303,9 @@ struct SystemPage: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Paste the invite your team organiser gave you. Check the team ID with them before accepting.").font(.footnote).foregroundColor(Theme.textSecondary)
                     TextEditor(text: $blob).font(.system(size: 11, design: .monospaced)).frame(minHeight: 180).padding(6).background(Theme.surface).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    Button("Accept and pin") { model.importTrust(hex: blob.trimmingCharacters(in: .whitespacesAndNewlines)); showImport = false }.buttonStyle(PrimaryButtonStyle())
+                    if !importMsg.isEmpty { Text(importMsg).font(.system(size: 14, weight: .semibold)).foregroundColor(Theme.danger) }
+                    Button("Accept and pin") { let r = model.importTrust(hex: blob); if r.ok { importMsg = ""; blob = ""; showImport = false } else { importMsg = r.message } }.buttonStyle(PrimaryButtonStyle())
+                    Text("This app's Device ID: \(String(model.infra.deviceID.prefix(16)).uppercased())").font(.system(size: 12, design: .monospaced)).foregroundColor(Theme.textMuted)
                     Spacer()
                 }.padding(16).background(Theme.bg.ignoresSafeArea())
                 .navigationTitle("Add team invite").navigationBarTitleDisplayMode(.inline)

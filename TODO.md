@@ -213,7 +213,7 @@ Plan: (1) status snapshot gets the newest messages (parsed once per new object, 
 Board log (usbmodem11301, uptime 90-110 s, no panic/reset): `session state 255->1 -> 4`, then `DISCONNECT reason=531 (0x213 remote user terminated)` and `protocol error 1103 (UNTRUSTED_WORKSPACE)`. Uptime kept counting => NO reboot; the "reboot" is the link restarting + advertising again.
 ROOT CAUSE: Lite has no team invite, so InfrastructureManager auto-creates a local DEMO workspace (self-authority, Infrastructure.swift:114). `connect()` only checks trust != nil, so it connects, but its workspace differs from the board's => board rejects with 1103 and the phone hangs up. Not a BLE/firmware bug.
 - [x] App fix DONE (both schemes build): `AppModel.onDemoTeam` (authorities contains own device id); block Connect + show plain explanation in Lite Messages and main Home; banner on close code 1103/1104.
-- [ ] Real fix needs the user: Lite Team tab -> public key -> paste to me -> I generate the team invite (relay-tool, authority in ~/.relay/exercise-ws) -> user pastes it in Team > Add team invite.
+- [x] Lite public key received (a4010220...4af78ab3...fdc3); team invite generated -> ~/.relay/exercise-ws/lite.blob.hex (roles 0x1B incl. approver 0x08 so its alerts show OFFICIAL), copied to clipboard. User to paste in Lite > Team > Add team invite. (was) Real fix needs the user: Lite Team tab -> public key -> paste to me -> I generate the team invite (relay-tool, authority in ~/.relay/exercise-ws) -> user pastes it in Team > Add team invite.
 
 ### T2 [ ] Verify display touch + orientation (user to answer)
 ### T3 [ ] BLE advertising/GATT check with nRF Connect (user, 5 characteristics, UUID 7e1a0001-6d4b-4c52-8f21-52454c415931)

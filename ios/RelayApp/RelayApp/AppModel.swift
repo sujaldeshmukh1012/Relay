@@ -409,13 +409,22 @@ final class AppModel: ObservableObject {
 
     // MARK: trust import
 
-    func importTrust(hex: String) {
-        guard let node else { return }
+    /// Returns (ok, plain message). The caller shows the message inside the import sheet.
+    @discardableResult
+    func importTrust(hex: String) -> (ok: Bool, message: String) {
+        guard let node else { return (false, "The app is still starting. Try again in a moment.") }
+        let clean = hex.filter { !$0.isWhitespace }
         do {
-            guard let d = Data(hex: hex) else { throw RelayError(.invalidObject, "not hex") }
+            guard let d = Data(hex: clean) else { throw RelayError(.invalidObject, "that is not a valid invite (it should be letters a-f and digits only)") }
             try node.provision(blob: try ProvisioningBlob(encoded: d))
             log("workspace trust pinned from provisioning blob"); runInit()
-        } catch { banner = "Import failed: \(error)" }
+            note("Joined team \(infra.workspaceID.prefix(8).uppercased())", icon: "person.3.fill", tone: .ok)
+            return (true, "Joined team \(infra.workspaceID.prefix(8).uppercased())")
+        } catch {
+            let m = "\(error)"
+            let friendly = m.contains("not an ENROLL for this device") ? "This invite was made for a different phone. This app's Device ID is \(String(infra.deviceID.prefix(16)).uppercased()). Ask your organiser for an invite for exactly that ID." : "The invite was not accepted: \(m)"
+            return (false, friendly)
+        }
     }
 
     // MARK: diagnostics
