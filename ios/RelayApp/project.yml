@@ -56,3 +56,52 @@ targets:
         NSLocationWhenInUseUsageDescription: "RELAY shows this phone's position on the Home screen. Location stays on this phone and is never added to evidence or sent to other devices."
         UIRequiredDeviceCapabilities:
           - bluetooth-le
+  RelayLite:
+    type: application
+    platform: iOS
+    sources:
+      - path: RelayApp
+        excludes:
+          - RelayApp.swift
+          - Info.plist
+      - path: RelayLite
+        excludes:
+          - Info.plist
+      - path: ../../core/conformance/vectors
+        type: folder
+        buildPhase: resources
+      - path: ../../core/registry
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: RelayCore
+        product: RelayProtocol
+      - package: RelayCore
+        product: RelayFabric
+      - package: RelayCore
+        product: RelayStore
+      - package: RelayCore
+        product: RelayProsp
+      - package: RelayCore
+        product: RelayBLE
+      - package: RelayCore
+        product: RelayKit
+      - package: RelayCore
+        product: RelayConformance
+    info:
+      path: RelayLite/Info.plist
+      properties:
+        CFBundleDisplayName: RELAY Lite
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSBluetoothAlwaysUsageDescription: "RELAY Lite uses Bluetooth to pass messages to nearby team devices. No data leaves the local link unless you enable the cloud relay."
+        NSLocationWhenInUseUsageDescription: "RELAY Lite shows this phone's position on the Network screen. Location stays on this phone."
+        UIRequiredDeviceCapabilities:
+          - bluetooth-le
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.relay.reference.RelayLite
+        DEVELOPMENT_TEAM: "R468B3M52S"

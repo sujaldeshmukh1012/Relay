@@ -7,24 +7,47 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		03EB5E0607AED381F4C361F3 /* LiteViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78D1E7C0EA52E8FAAB842D60 /* LiteViews.swift */; };
 		058E5C93D2FD193B9CC85DD8 /* RelayFabric in Frameworks */ = {isa = PBXBuildFile; productRef = 763A2E21A72628DA657DEE13 /* RelayFabric */; };
+		0977B7394F1DC88296CAE5BD /* AIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BB46A30E9B317D1AE581490 /* AIService.swift */; };
+		0B0B971D3D03C395926DEF26 /* MoreViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD56FF088E27BACD6B11A0F5 /* MoreViews.swift */; };
 		0BBC8F6C11AC2F5773F1D139 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B984D6CB45497B87E159108 /* Theme.swift */; };
+		0C9FEAE09C3D82F01A2C826D /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A83A5FA00FEFAE6C1BB24A48 /* HomeView.swift */; };
 		142F2DCE3B35BDEBCC6353B3 /* RelayProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = ACCC4DA31413EB17CADBE368 /* RelayProtocol */; };
+		19288CFAAC4EEB78CA06A849 /* RelayProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = EB3AC848172E44ADE0096591 /* RelayProtocol */; };
+		1C257632BA3FF446A8CA7DB4 /* CloudRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42E05CD05717D65035202C5E /* CloudRelay.swift */; };
 		1DA8A10EF1A0CF08E9ED0414 /* MeshView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49D00173FC0CFE9F90126E4E /* MeshView.swift */; };
 		25A1D67F685261374046A1CB /* registry in Resources */ = {isa = PBXBuildFile; fileRef = 021CEEC115A213ACA177E674 /* registry */; };
+		2DD8B1862CA8B488B43D257D /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B984D6CB45497B87E159108 /* Theme.swift */; };
+		30E999C2039BB44F5566955E /* MeshView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49D00173FC0CFE9F90126E4E /* MeshView.swift */; };
 		439A64479DB9515F1370483C /* RelayStore in Frameworks */ = {isa = PBXBuildFile; productRef = 7209CE0A28B5750DEF285AF9 /* RelayStore */; };
 		4571A9694212848ECA168971 /* RelayConformance in Frameworks */ = {isa = PBXBuildFile; productRef = 2A0F24F53DC963781B989A14 /* RelayConformance */; };
+		502E3E9B5DA621006FFB602C /* RelayBLE in Frameworks */ = {isa = PBXBuildFile; productRef = E4BB0FB11799460E175E715F /* RelayBLE */; };
+		554CAB2DBC1227F61448D5E1 /* vectors in Resources */ = {isa = PBXBuildFile; fileRef = 350083F78A13403973E9C9D8 /* vectors */; };
+		56943952DC9069EE165ED1D5 /* Telemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7958C35229345A77ED9F711F /* Telemetry.swift */; };
 		58473120B516105BFB00CE20 /* AIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BB46A30E9B317D1AE581490 /* AIService.swift */; };
 		5DBB9A96984026F5B3457234 /* vectors in Resources */ = {isa = PBXBuildFile; fileRef = 350083F78A13403973E9C9D8 /* vectors */; };
 		5FC42C568ABA207164EF9D00 /* RelayKit in Frameworks */ = {isa = PBXBuildFile; productRef = 03036E297CA8228782663BE8 /* RelayKit */; };
+		60D454FCA210BCA43E8C7BFA /* MeshStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E367F26AD1C7D8C016CC8A87 /* MeshStore.swift */; };
 		6415F15D6B80FA716BD2C5AD /* RelayBLE in Frameworks */ = {isa = PBXBuildFile; productRef = 6F3F9D6C2C51141A8C352391 /* RelayBLE */; };
 		74AE8BD28578AA3787453D69 /* AIPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D5AC4D3C14F54E60FAFAAA /* AIPage.swift */; };
+		74D0F5961800CE06D259CA95 /* AIPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D5AC4D3C14F54E60FAFAAA /* AIPage.swift */; };
 		79523417F1BDC6AE8868641A /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A83A5FA00FEFAE6C1BB24A48 /* HomeView.swift */; };
 		7D5792B28DCC9BF1719BCB8A /* RelayProsp in Frameworks */ = {isa = PBXBuildFile; productRef = 963439677EFE50AF33F41259 /* RelayProsp */; };
+		7E72BC8C1805A4754D79223E /* registry in Resources */ = {isa = PBXBuildFile; fileRef = 021CEEC115A213ACA177E674 /* registry */; };
+		824DAFFFE4ADE432379F23E9 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = EC5A0AB02D35855C84A89DEC /* GoogleService-Info.plist */; };
+		A900DF6FB24949CC5B8B74F0 /* RelayStore in Frameworks */ = {isa = PBXBuildFile; productRef = 022B84E84294B9DAF95CDC49 /* RelayStore */; };
+		B3AC3C3CECF8F96D4C7BFF26 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = EC5A0AB02D35855C84A89DEC /* GoogleService-Info.plist */; };
 		B74238F90553958CC0029CBF /* Telemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7958C35229345A77ED9F711F /* Telemetry.swift */; };
+		C0DBFCF677D093C37F9CF504 /* LiteApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4CBAE51B42A88B89171E1D0 /* LiteApp.swift */; };
+		CDD2FB46D0D3ECA2845674D0 /* RelayConformance in Frameworks */ = {isa = PBXBuildFile; productRef = 4B186A199809FB84E072A9B0 /* RelayConformance */; };
 		D35CC170DCAD9BDD0F5D820E /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE28C7E2988B5A5DE17E2E83 /* AppModel.swift */; };
 		D4664E7ECC5765A4BC589102 /* MoreViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD56FF088E27BACD6B11A0F5 /* MoreViews.swift */; };
+		E0EE24DE5A1017B10C39846A /* RelayProsp in Frameworks */ = {isa = PBXBuildFile; productRef = 0D861D2BD4A0BD3E363AF853 /* RelayProsp */; };
+		EE3272396B61F083B6C7B8C3 /* RelayKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4946A8CB748DDA44834C5C22 /* RelayKit */; };
+		F086B57E30848856906FF179 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE28C7E2988B5A5DE17E2E83 /* AppModel.swift */; };
 		F2D1825164DD059F2E4E0FD4 /* MeshStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E367F26AD1C7D8C016CC8A87 /* MeshStore.swift */; };
+		F57E15D71F647DDB70D458F1 /* RelayFabric in Frameworks */ = {isa = PBXBuildFile; productRef = CE83B807F4040E4162DE50AD /* RelayFabric */; };
 		F592040D724C4AE09A425ADE /* RelayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E98E4706715896511EA163AF /* RelayApp.swift */; };
 /* End PBXBuildFile section */
 
@@ -33,17 +56,22 @@
 		2040A4CFEBDE449DB762BD21 /* RelayApp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RelayApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2B984D6CB45497B87E159108 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		350083F78A13403973E9C9D8 /* vectors */ = {isa = PBXFileReference; lastKnownFileType = folder; name = vectors; path = ../../core/conformance/vectors; sourceTree = SOURCE_ROOT; };
+		42E05CD05717D65035202C5E /* CloudRelay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudRelay.swift; sourceTree = "<group>"; };
 		49D00173FC0CFE9F90126E4E /* MeshView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshView.swift; sourceTree = "<group>"; };
+		78D1E7C0EA52E8FAAB842D60 /* LiteViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiteViews.swift; sourceTree = "<group>"; };
 		7958C35229345A77ED9F711F /* Telemetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Telemetry.swift; sourceTree = "<group>"; };
+		79AFFC1C1BB631A83D084E97 /* RelayLite.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RelayLite.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7BB46A30E9B317D1AE581490 /* AIService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIService.swift; sourceTree = "<group>"; };
 		8CB61BA72F535E84AAB8D278 /* RelayCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = RelayCore; path = ../RelayCore; sourceTree = SOURCE_ROOT; };
 		A83A5FA00FEFAE6C1BB24A48 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		BD56FF088E27BACD6B11A0F5 /* MoreViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoreViews.swift; sourceTree = "<group>"; };
 		C0D5AC4D3C14F54E60FAFAAA /* AIPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIPage.swift; sourceTree = "<group>"; };
+		C4CBAE51B42A88B89171E1D0 /* LiteApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiteApp.swift; sourceTree = "<group>"; };
 		CE28C7E2988B5A5DE17E2E83 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		D5768990405D709B30A1C922 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		E367F26AD1C7D8C016CC8A87 /* MeshStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshStore.swift; sourceTree = "<group>"; };
 		E98E4706715896511EA163AF /* RelayApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayApp.swift; sourceTree = "<group>"; };
+		EC5A0AB02D35855C84A89DEC /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -58,6 +86,20 @@
 				6415F15D6B80FA716BD2C5AD /* RelayBLE in Frameworks */,
 				5FC42C568ABA207164EF9D00 /* RelayKit in Frameworks */,
 				4571A9694212848ECA168971 /* RelayConformance in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A443684BB46DC9E0745EB73F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				19288CFAAC4EEB78CA06A849 /* RelayProtocol in Frameworks */,
+				F57E15D71F647DDB70D458F1 /* RelayFabric in Frameworks */,
+				A900DF6FB24949CC5B8B74F0 /* RelayStore in Frameworks */,
+				E0EE24DE5A1017B10C39846A /* RelayProsp in Frameworks */,
+				502E3E9B5DA621006FFB602C /* RelayBLE in Frameworks */,
+				EE3272396B61F083B6C7B8C3 /* RelayKit in Frameworks */,
+				CDD2FB46D0D3ECA2845674D0 /* RelayConformance in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -87,6 +129,7 @@
 				72EC8226E93EF4DE52DD044E /* Packages */,
 				49F84004CA5FFAEB37735DFF /* relay-core */,
 				735F191AED0F1217B0823F5B /* RelayApp */,
+				87A463487C32C406347325D7 /* RelayLite */,
 				F138B305B8D1EEDC8D4D8EEF /* Products */,
 			);
 			sourceTree = "<group>";
@@ -105,6 +148,7 @@
 				C0D5AC4D3C14F54E60FAFAAA /* AIPage.swift */,
 				7BB46A30E9B317D1AE581490 /* AIService.swift */,
 				CE28C7E2988B5A5DE17E2E83 /* AppModel.swift */,
+				EC5A0AB02D35855C84A89DEC /* GoogleService-Info.plist */,
 				A83A5FA00FEFAE6C1BB24A48 /* HomeView.swift */,
 				D5768990405D709B30A1C922 /* Info.plist */,
 				E367F26AD1C7D8C016CC8A87 /* MeshStore.swift */,
@@ -115,6 +159,16 @@
 				2B984D6CB45497B87E159108 /* Theme.swift */,
 			);
 			path = RelayApp;
+			sourceTree = "<group>";
+		};
+		87A463487C32C406347325D7 /* RelayLite */ = {
+			isa = PBXGroup;
+			children = (
+				42E05CD05717D65035202C5E /* CloudRelay.swift */,
+				C4CBAE51B42A88B89171E1D0 /* LiteApp.swift */,
+				78D1E7C0EA52E8FAAB842D60 /* LiteViews.swift */,
+			);
+			path = RelayLite;
 			sourceTree = "<group>";
 		};
 		A75A8C620926B29823BC74AB /* core */ = {
@@ -130,6 +184,7 @@
 			isa = PBXGroup;
 			children = (
 				2040A4CFEBDE449DB762BD21 /* RelayApp.app */,
+				79AFFC1C1BB631A83D084E97 /* RelayLite.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -163,6 +218,32 @@
 			productReference = 2040A4CFEBDE449DB762BD21 /* RelayApp.app */;
 			productType = "com.apple.product-type.application";
 		};
+		21C8BEC80E8B54F827A6D181 /* RelayLite */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FFE0491AC469676DCE087288 /* Build configuration list for PBXNativeTarget "RelayLite" */;
+			buildPhases = (
+				35493C4B4DF57FAF9B1D89A1 /* Sources */,
+				289AEE32BF230B24E976ECF5 /* Resources */,
+				A443684BB46DC9E0745EB73F /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RelayLite;
+			packageProductDependencies = (
+				EB3AC848172E44ADE0096591 /* RelayProtocol */,
+				CE83B807F4040E4162DE50AD /* RelayFabric */,
+				022B84E84294B9DAF95CDC49 /* RelayStore */,
+				0D861D2BD4A0BD3E363AF853 /* RelayProsp */,
+				E4BB0FB11799460E175E715F /* RelayBLE */,
+				4946A8CB748DDA44834C5C22 /* RelayKit */,
+				4B186A199809FB84E072A9B0 /* RelayConformance */,
+			);
+			productName = RelayLite;
+			productReference = 79AFFC1C1BB631A83D084E97 /* RelayLite.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -173,6 +254,10 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					000137DC929FF725ACFA9BFD = {
+						DevelopmentTeam = R468B3M52S;
+						ProvisioningStyle = Automatic;
+					};
+					21C8BEC80E8B54F827A6D181 = {
 						DevelopmentTeam = R468B3M52S;
 						ProvisioningStyle = Automatic;
 					};
@@ -196,15 +281,27 @@
 			projectRoot = "";
 			targets = (
 				000137DC929FF725ACFA9BFD /* RelayApp */,
+				21C8BEC80E8B54F827A6D181 /* RelayLite */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		289AEE32BF230B24E976ECF5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B3AC3C3CECF8F96D4C7BFF26 /* GoogleService-Info.plist in Resources */,
+				7E72BC8C1805A4754D79223E /* registry in Resources */,
+				554CAB2DBC1227F61448D5E1 /* vectors in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		E3BD05D2969201498C16E6F9 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				824DAFFFE4ADE432379F23E9 /* GoogleService-Info.plist in Resources */,
 				25A1D67F685261374046A1CB /* registry in Resources */,
 				5DBB9A96984026F5B3457234 /* vectors in Resources */,
 			);
@@ -227,6 +324,25 @@
 				F592040D724C4AE09A425ADE /* RelayApp.swift in Sources */,
 				B74238F90553958CC0029CBF /* Telemetry.swift in Sources */,
 				0BBC8F6C11AC2F5773F1D139 /* Theme.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		35493C4B4DF57FAF9B1D89A1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				74D0F5961800CE06D259CA95 /* AIPage.swift in Sources */,
+				0977B7394F1DC88296CAE5BD /* AIService.swift in Sources */,
+				F086B57E30848856906FF179 /* AppModel.swift in Sources */,
+				1C257632BA3FF446A8CA7DB4 /* CloudRelay.swift in Sources */,
+				0C9FEAE09C3D82F01A2C826D /* HomeView.swift in Sources */,
+				C0DBFCF677D093C37F9CF504 /* LiteApp.swift in Sources */,
+				03EB5E0607AED381F4C361F3 /* LiteViews.swift in Sources */,
+				60D454FCA210BCA43E8C7BFA /* MeshStore.swift in Sources */,
+				30E999C2039BB44F5566955E /* MeshView.swift in Sources */,
+				0B0B971D3D03C395926DEF26 /* MoreViews.swift in Sources */,
+				56943952DC9069EE165ED1D5 /* Telemetry.swift in Sources */,
+				2DD8B1862CA8B488B43D257D /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -325,6 +441,40 @@
 			};
 			name = Release;
 		};
+		5BC160F8DA51D6AFB55A354B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = R468B3M52S;
+				INFOPLIST_FILE = RelayLite/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.relay.reference.RelayLite;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E1E464F999D416ACFEE8F525 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = R468B3M52S;
+				INFOPLIST_FILE = RelayLite/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.relay.reference.RelayLite;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		F3B8DB92583FE2F34CB228CC /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -413,6 +563,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		FFE0491AC469676DCE087288 /* Build configuration list for PBXNativeTarget "RelayLite" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5BC160F8DA51D6AFB55A354B /* Debug */,
+				E1E464F999D416ACFEE8F525 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -423,11 +582,27 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		022B84E84294B9DAF95CDC49 /* RelayStore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RelayStore;
+		};
 		03036E297CA8228782663BE8 /* RelayKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = RelayKit;
 		};
+		0D861D2BD4A0BD3E363AF853 /* RelayProsp */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RelayProsp;
+		};
 		2A0F24F53DC963781B989A14 /* RelayConformance */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RelayConformance;
+		};
+		4946A8CB748DDA44834C5C22 /* RelayKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RelayKit;
+		};
+		4B186A199809FB84E072A9B0 /* RelayConformance */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = RelayConformance;
 		};
@@ -448,6 +623,18 @@
 			productName = RelayProsp;
 		};
 		ACCC4DA31413EB17CADBE368 /* RelayProtocol */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RelayProtocol;
+		};
+		CE83B807F4040E4162DE50AD /* RelayFabric */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RelayFabric;
+		};
+		E4BB0FB11799460E175E715F /* RelayBLE */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RelayBLE;
+		};
+		EB3AC848172E44ADE0096591 /* RelayProtocol */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = RelayProtocol;
 		};

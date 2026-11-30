@@ -1,0 +1,29 @@
+import SwiftUI
+
+@main
+struct RelayLiteApp: App {
+    @StateObject private var model = AppModel()
+    @StateObject private var cloud = CloudRelay()
+    var body: some Scene {
+        WindowGroup {
+            LiteRoot().environmentObject(model).environmentObject(cloud).tint(Theme.accent)
+                .onAppear { model.bootstrap(); cloud.start(model) }
+        }
+    }
+}
+
+struct LiteRoot: View {
+    init() {
+        let a = UITabBarAppearance(); a.configureWithOpaqueBackground()
+        a.backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x182234) : UIColor(hex: 0xFFFFFF) }
+        UITabBar.appearance().standardAppearance = a; UITabBar.appearance().scrollEdgeAppearance = a
+    }
+    var body: some View {
+        TabView {
+            LiteMessagesView().tabItem { Label("Messages", systemImage: "bubble.left.and.bubble.right.fill") }
+            MeshView().tabItem { Label("Network", systemImage: "point.3.connected.trianglepath.dotted") }
+            LiteCloudView().tabItem { Label("Cloud", systemImage: "icloud.fill") }
+            NavigationStack { SystemPage() }.tabItem { Label("Team", systemImage: "person.3.fill") }
+        }
+    }
+}
