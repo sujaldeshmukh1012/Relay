@@ -45,6 +45,8 @@ int relay_node_check_credential(relay_node *n, const uint8_t *cred, size_t cn, c
                                 uint64_t policy_epoch, uint32_t *roles, uint8_t cred_oid[32]);
 /* create+sign+store a durable object originated by this device (payload = prebuilt canonical payload map). */
 int relay_node_make_object(relay_node *n, uint16_t type, const uint8_t *payload, size_t pn, const relay_epoch *expires, uint8_t oid[32], uint8_t *rec_out, size_t cap, size_t *rec_n);
+/* same, addressed to aud_n devices (aud: aud_n*32 bytes; aud_n==0: everyone) */
+int relay_node_make_object_aud(relay_node *n, uint16_t type, const uint8_t *payload, size_t pn, const relay_epoch *expires, const uint8_t *aud, size_t aud_n, uint8_t oid[32], uint8_t *rec_out, size_t cap, size_t *rec_n);
 /* accept an inbound durable record: full pipeline through commit. On success *ack_ok = true only AFTER commit. */
 int relay_node_accept(relay_node *n, const uint8_t *rec, size_t rn, const uint8_t expect_oid[32], uint8_t oid_out[32], bool *duplicate);
 /* store a bare COSE_Sign1 (e.g. a membership credential) as a durable WORKSPACE_UPDATE object; idempotent */

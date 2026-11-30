@@ -134,10 +134,10 @@ static int alloc_seq(relay_node *n, uint64_t *out) {
   }
   *out = n->next_seq++; return 0;
 }
-int relay_node_make_object(relay_node *n, uint16_t type, const uint8_t *payload, size_t pn, const relay_epoch *exp, uint8_t oid[32], uint8_t *rec_out, size_t cap, size_t *rec_n) {
+int relay_node_make_object_aud(relay_node *n, uint16_t type, const uint8_t *payload, size_t pn, const relay_epoch *exp, const uint8_t *aud, size_t aud_n, uint8_t oid[32], uint8_t *rec_out, size_t cap, size_t *rec_n) {
   static uint8_t obj[RELAY_MAX_OBJECT_RECORD], cose[RELAY_MAX_OBJECT_RECORD + 200]; size_t on, cn; uint64_t seq; int rc;
   if ((rc = alloc_seq(n, &seq)) != 0) return rc;
-  relay_envspec s = { type, n->trust.ws, n->id.id, seq, NULL, 0, NULL, exp, payload, pn };
+  relay_envspec s = { type, n->trust.ws, n->id.id, seq, aud, aud_n, NULL, exp, payload, pn };
   if ((rc = relay_env_build(&s, obj, sizeof obj, &on)) != 0) return rc;
   relay_sha256(obj, on, oid);
   if ((rc = relay_cose_sign(n->id.priv, n->id.id, obj, on, cose, sizeof cose, &cn)) != 0) return rc;
@@ -146,6 +146,10 @@ int relay_node_make_object(relay_node *n, uint16_t type, const uint8_t *payload,
   relay_obj_meta m; memset(&m, 0, sizeof m); memcpy(m.oid, oid, 32); memcpy(m.origin, n->id.id, 32); m.type = type; m.seq = seq; m.priority = 1;
   m.protected_ = type == RELAY_MT_MISSION_CONTRACT || type == RELAY_MT_WORKSPACE_UPDATE;
   return relay_store_commit_object(&n->store, &m, rec_out, *rec_n);
+}
+
+int relay_node_make_object(relay_node *n, uint16_t type, const uint8_t *payload, size_t pn, const relay_epoch *exp, uint8_t oid[32], uint8_t *rec_out, size_t cap, size_t *rec_n) {
+  return relay_node_make_object_aud(n, type, payload, pn, exp, NULL, 0, oid, rec_out, cap, rec_n);
 }
 
 static bool authorized_origin(const relay_node *n, const relay_env *e) {

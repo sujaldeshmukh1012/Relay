@@ -40,11 +40,12 @@ final class AutoMesh: ObservableObject {
         guard m.node?.trust != nil, !m.onDemoTeam else { status = "Add your team invite to join the mesh"; return }
         let now = Date()
         if m.sessionState.isLive {
-            let c = m.stats.objectsSent + m.stats.objectsStored + m.stats.framesSent + m.stats.framesReceived
+            let st = m.stats
+            let c = m.sessionState.stage + st.objectsSent + st.objectsStored + st.framesSent + st.framesReceived + st.controlBytesSent + st.controlBytesReceived + st.dataBytesSent + st.dataBytesReceived + st.statusBytesSent + st.statusBytesReceived
             if c != lastCounters { lastCounters = c; lastActivity = now }
             status = "Sharing with a nearby device…"
             let began = sessionBegan ?? now
-            if (m.sessionState.stage >= 4 && now.timeIntervalSince(lastActivity) > 6) || now.timeIntervalSince(began) > 45 {
+            if (m.sessionState.stage >= 4 && now.timeIntervalSince(lastActivity) > 10 && now.timeIntervalSince(began) > 15) || now.timeIntervalSince(began) > 60 {
                 if let id = current { lastSynced[id] = now }
                 syncs += 1; lastSync = now
                 m.disconnect(); current = nil; sessionBegan = nil

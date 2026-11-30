@@ -10,6 +10,8 @@ int relay_logdev_esp_open(relay_logdev *d);
 /* GATT server / advertising (NimBLE). relay_gatt_start() must be called after relay_node_init succeeded. */
 int relay_gatt_start(relay_node *n);
 bool relay_gatt_connected(void);
+/* Ask the protocol worker to sign and store a message from this board: kind 1 = alert to everyone, 2 = help request to the admins. */
+void relay_gatt_post_send(int kind);
 /* UART provisioning console + identity print */
 void relay_console_start(relay_node *n);
 /* demo hook + status */

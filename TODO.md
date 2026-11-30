@@ -222,6 +222,12 @@ Credentials: admins get roles 0x1B (has 0x08); members should get 0x13 (no 0x08)
 - [x] IMPLEMENTED (both schemes build; explicit schemes added to project.yml after the 2nd target hid the RelayApp scheme): ios/RelayApp/RelayLite/{AutoMesh,LiteMessages,LiteViews}.swift; board now also shows only admin broadcasts (flashed). NOT tested on devices: AutoMesh timing (45 s cooldown, finish after 6 s quiet or 45 s), background BLE (UIBackgroundModes bluetooth-central added, untested), help-request location/Maps link, admin inbox/reply. Next: commit; user reinstalls Lite; to demo member vs admin, issue a member invite (roles 0x13) for one app.
 - [ ] Re-issue member invite for the main app (0x13) if the user wants to demo member vs admin
 
+### T16 [~] User: Lite says "up to date" but NO alert on the ESP32; also wants to SEND requests FROM the ESP32 to nearby phones
+Board log (uptime 72-78 s): states 1->4->6->8->9->10 (TRANSFERRING at 76.67) then `CLOSED` at 78.17 and DISCONNECT 0x216 (host terminated), `stored=0`: nothing transferred. ROOT CAUSE (code): AutoMesh finished the session when `stage >= 4` and counters (objects/frames only) had not changed for 6 s; handshake/control traffic was not counted and lastActivity started at session start, so it hung up ~1.5 s after TRANSFERRING began. FIX: count control/status bytes + stage as activity, require longer quiet (10 s) and a minimum session time.
+- [x] Fixed AutoMesh finish rule (activity now includes stage + all byte/frame counters; quiet > 10 s AND session > 15 s, hard stop 60 s). Lite builds.
+- [x] DONE + FLASHED: ESP32 SEND (relay_node_make_object_aud; relay_gatt send_message; Messages screen rows `Send alert` (broadcast, board has approver role) and `Ask for help` (to the authority + admin members, kind H); board has no clock so epoch=0 = phones show `time unknown`). Needs verification with a phone. (was) ESP32 SEND: Messages screen buttons "Send alert" and "Ask for help" create a signed MESSAGE on the board (it has the approver role 0x1B so its broadcasts are official; help goes to admins) - worker-thread creation, then phones get it when they connect
+- [ ] Verify: phone alert appears on board; board alert appears on phone
+
 ### T2 [ ] Verify display touch + orientation (user to answer)
 ### T3 [ ] BLE advertising/GATT check with nRF Connect (user, 5 characteristics, UUID 7e1a0001-6d4b-4c52-8f21-52454c415931)
 ### T4 [ ] iPhone <-> ESP32 physical session (scenario core/conformance/scenarios/ios-android-esp32.md, steps 1-12 without Android)

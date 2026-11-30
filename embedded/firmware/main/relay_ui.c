@@ -265,9 +265,21 @@ static void scr_missions(const relay_status_t *s) {
   }
   if (s->n_contract > s->n_contracts) { char t[48]; snprintf(t, sizeof t, "Showing %u of %u site checks.", (unsigned)s->n_contracts, (unsigned)s->n_contract); label(b, t, &lv_font_montserrat_12, C_MUTED); }
 }
+static char s_toast[64]; static int64_t s_toast_until_us;
+static void send_cb(lv_event_t *e) {
+  int kind = (int)(intptr_t)lv_event_get_user_data(e); relay_gatt_post_send(kind);
+  snprintf(s_toast, sizeof s_toast, kind == 1 ? "Alert signed. Phones get it when they connect." : "Help request signed for the admins."); s_toast_until_us = esp_timer_get_time() + 5000000; s_have_prev = false;
+}
+static void action_row(lv_obj_t *g, const char *icon, uint32_t col, const char *title, const char *sub, int kind, bool last) {
+  nav_row(g, icon, col, title, sub, SCR_MESSAGES, last);
+  lv_obj_t *r = lv_obj_get_child(g, (int)lv_obj_get_child_count(g) - 1);
+  lv_obj_remove_event_cb(r, go_cb); lv_obj_add_event_cb(r, send_cb, LV_EVENT_CLICKED, (void *)(intptr_t)kind);
+}
 static void scr_messages(const relay_status_t *s) {
   char sub[64]; snprintf(sub, sizeof sub, s->n_msg ? "%u carried, %u alert%s" : "Messages from team phones appear here.", (unsigned)s->n_msg, (unsigned)s->n_alert, s->n_alert == 1 ? "" : "s");
   header(NULL, "Messages", sub, C_HERO_MUTED, true); lv_obj_t *b = body(84, 0);
+  { lv_obj_t *ag = group(b); action_row(ag, LV_SYMBOL_BELL, C_DANGER, "Send alert", "Warns every team phone that meets this beacon", 1, false); action_row(ag, LV_SYMBOL_WARNING, C_ATTENTION, "Ask for help", "Sends a help request to the admins", 2, true); }
+  if (esp_timer_get_time() < s_toast_until_us) label(b, s_toast, &lv_font_montserrat_14, C_SUPPORTED);
   if (!s->n_msgs) { empty_state(b, "No messages yet", "This beacon carries messages between team phones. They appear here when a phone shares them."); return; }
   lv_obj_t *g = group(b);
   for (int i = 0; i < s->n_msgs; i++) {
