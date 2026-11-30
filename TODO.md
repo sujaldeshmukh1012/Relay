@@ -250,6 +250,12 @@ Board log (3 sessions, uptime 8-35 s, 453-465 s, 753-762 s): every session reach
 - [x] FIX FLASHED (host tests 216/123/83/25 pass; static RAM 159 -> 188,784 B = 57.6 % because index/status arrays doubled; flash 1,059,753 B): boot log shows the stored site checks re-evaluated (store intact) and advertising. NOT yet confirmed that a phone message is now accepted. (was) Fix now (keeps identity, team and stored items): relaylog partition 0x40000 -> 0x180000 (1.5 MiB) at the same offset 0x210000; RELAY_STORE_MAX_OBJECTS 48 -> 96; rebuild + flash (partition table is rewritten, nothing erased)
 - [ ] REAL fix still to do: log compaction + an eviction policy for old demo data so a beacon cannot fill up with stale site checks/evidence; and a Device-screen warning when storage is above 80 %.
 
+### T21 [~] User: alert is sent/stored on both beacon and phone, but TRANSFER does not happen (both directions)
+Board log: session #1 (uptime 5-33 s) worked: `object stored` x2 (phone->beacon), stored=2, then closed normally; NO further session at all through uptime ~335 s+ (beacon created its own alert at 335 s: `board message kind=1 rc=0`). So the beacon's alert and the phone's later alerts are waiting for a session that never starts.
+ROOT CAUSE (code): RelayBLECentral.startScan uses CBCentralManagerScanOptionAllowDuplicatesKey=false (BLECentral.swift:76), so CoreBluetooth reports the beacon ONCE per scan; `peers[..].lastSeen` is never refreshed; AutoMesh only connects to peers with lastSeen < 15 s and only restarts a scan when linkState == idle, so after the first sync the beacon looks stale forever. (Network screen "nearby" uses the same lastSeen.)
+- [x] FIX DONE (Lite + main app build; RelayCore swift tests pass; NOT yet verified on devices): AllowDuplicates = true (fresh sightings keep lastSeen current) + AutoMesh safety: if peers are stale and no session for 25 s, stop/start the scan; also sync immediately after the user sends something (already: syncSoon clears cooldown)
+- [ ] Verify on devices: beacon alert reaches the phone; phone alert reaches the beacon without restarting the app
+
 ### T2 [ ] Verify display touch + orientation (user to answer)
 ### T3 [ ] BLE advertising/GATT check with nRF Connect (user, 5 characteristics, UUID 7e1a0001-6d4b-4c52-8f21-52454c415931)
 ### T4 [ ] iPhone <-> ESP32 physical session (scenario core/conformance/scenarios/ios-android-esp32.md, steps 1-12 without Android)

@@ -73,7 +73,7 @@ public final class RelayBLECentral: NSObject, AttributeLink {
         queue.async {
             self.wantScan = true
             guard self.central.state == .poweredOn else { return }
-            self.central.scanForPeripherals(withServices: [Self.serviceCBUUID], options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+            self.central.scanForPeripherals(withServices: [Self.serviceCBUUID], options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])   // keep lastSeen fresh so a device that stays in range is not mistaken for gone
             if self.linkState == .idle || self.linkState == .failed { self.linkState = .scanning }
         }
     }

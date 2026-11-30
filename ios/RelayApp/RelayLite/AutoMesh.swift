@@ -22,6 +22,7 @@ final class AutoMesh: ObservableObject {
     private var lastActivity = Date()
     private var lastCounters = -1
     private let cooldown: TimeInterval = 45
+    private var lastScanRestart = Date.distantPast
 
     init() { enabled = UserDefaults.standard.object(forKey: "lite.mesh.auto") as? Bool ?? true }
 
@@ -54,6 +55,10 @@ final class AutoMesh: ObservableObject {
         }
         if let id = current { lastSynced[id] = now; current = nil; sessionBegan = nil }      // the session ended by itself
         if m.linkState == "idle" { m.startScan() }                                          // keep searching
+        // safety net: if every known device looks stale and nothing is happening, restart the scan so the phone re-discovers what is still in range
+        if m.linkState == "scanning", !m.peers.contains(where: { now.timeIntervalSince($0.lastSeen) < 15 }), now.timeIntervalSince(lastScanRestart) > 25 {
+            lastScanRestart = now; m.stopScan(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { m.startScan() }
+        }
         let ready = m.peers.filter { !m.mesh.isBlocked($0.id.uuidString) && now.timeIntervalSince($0.lastSeen) < 15 && (lastSynced[$0.id].map { now.timeIntervalSince($0) > cooldown } ?? true) }
         if let p = ready.max(by: { $0.rssi < $1.rssi }), m.linkState == "scanning" || m.linkState == "idle" {
             current = p.id; sessionBegan = now; lastActivity = now; lastCounters = -1
