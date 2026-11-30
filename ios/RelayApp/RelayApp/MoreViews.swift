@@ -41,6 +41,7 @@ struct MoreView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     BannerView()
+                    row("AI assistant", "Draft evidence from text or a photo (cloud, candidate-only)", "sparkles", Theme.signal) { AIPage(ai: model.ai) }
                     row("Add evidence", "Record a signed observation for a mission", "square.and.pencil", Theme.signal) { EvidencePage() }
                     row("System", "Identity, workspace trust, setup checks", "gearshape.2.fill", Theme.accent) { SystemPage() }
                     row("Lab", "Protocol counters, event log and conformance tests", "stethoscope", Theme.info) { LabPage() }

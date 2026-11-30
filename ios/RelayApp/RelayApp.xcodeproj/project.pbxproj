@@ -14,9 +14,11 @@
 		25A1D67F685261374046A1CB /* registry in Resources */ = {isa = PBXBuildFile; fileRef = 021CEEC115A213ACA177E674 /* registry */; };
 		439A64479DB9515F1370483C /* RelayStore in Frameworks */ = {isa = PBXBuildFile; productRef = 7209CE0A28B5750DEF285AF9 /* RelayStore */; };
 		4571A9694212848ECA168971 /* RelayConformance in Frameworks */ = {isa = PBXBuildFile; productRef = 2A0F24F53DC963781B989A14 /* RelayConformance */; };
+		58473120B516105BFB00CE20 /* AIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BB46A30E9B317D1AE581490 /* AIService.swift */; };
 		5DBB9A96984026F5B3457234 /* vectors in Resources */ = {isa = PBXBuildFile; fileRef = 350083F78A13403973E9C9D8 /* vectors */; };
 		5FC42C568ABA207164EF9D00 /* RelayKit in Frameworks */ = {isa = PBXBuildFile; productRef = 03036E297CA8228782663BE8 /* RelayKit */; };
 		6415F15D6B80FA716BD2C5AD /* RelayBLE in Frameworks */ = {isa = PBXBuildFile; productRef = 6F3F9D6C2C51141A8C352391 /* RelayBLE */; };
+		74AE8BD28578AA3787453D69 /* AIPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D5AC4D3C14F54E60FAFAAA /* AIPage.swift */; };
 		79523417F1BDC6AE8868641A /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A83A5FA00FEFAE6C1BB24A48 /* HomeView.swift */; };
 		7D5792B28DCC9BF1719BCB8A /* RelayProsp in Frameworks */ = {isa = PBXBuildFile; productRef = 963439677EFE50AF33F41259 /* RelayProsp */; };
 		B74238F90553958CC0029CBF /* Telemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7958C35229345A77ED9F711F /* Telemetry.swift */; };
@@ -33,9 +35,11 @@
 		350083F78A13403973E9C9D8 /* vectors */ = {isa = PBXFileReference; lastKnownFileType = folder; name = vectors; path = ../../core/conformance/vectors; sourceTree = SOURCE_ROOT; };
 		49D00173FC0CFE9F90126E4E /* MeshView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshView.swift; sourceTree = "<group>"; };
 		7958C35229345A77ED9F711F /* Telemetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Telemetry.swift; sourceTree = "<group>"; };
+		7BB46A30E9B317D1AE581490 /* AIService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIService.swift; sourceTree = "<group>"; };
 		8CB61BA72F535E84AAB8D278 /* RelayCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = RelayCore; path = ../RelayCore; sourceTree = SOURCE_ROOT; };
 		A83A5FA00FEFAE6C1BB24A48 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		BD56FF088E27BACD6B11A0F5 /* MoreViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoreViews.swift; sourceTree = "<group>"; };
+		C0D5AC4D3C14F54E60FAFAAA /* AIPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIPage.swift; sourceTree = "<group>"; };
 		CE28C7E2988B5A5DE17E2E83 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		D5768990405D709B30A1C922 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		E367F26AD1C7D8C016CC8A87 /* MeshStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshStore.swift; sourceTree = "<group>"; };
@@ -98,6 +102,8 @@
 		735F191AED0F1217B0823F5B /* RelayApp */ = {
 			isa = PBXGroup;
 			children = (
+				C0D5AC4D3C14F54E60FAFAAA /* AIPage.swift */,
+				7BB46A30E9B317D1AE581490 /* AIService.swift */,
 				CE28C7E2988B5A5DE17E2E83 /* AppModel.swift */,
 				A83A5FA00FEFAE6C1BB24A48 /* HomeView.swift */,
 				D5768990405D709B30A1C922 /* Info.plist */,
@@ -211,6 +217,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				74AE8BD28578AA3787453D69 /* AIPage.swift in Sources */,
+				58473120B516105BFB00CE20 /* AIService.swift in Sources */,
 				D35CC170DCAD9BDD0F5D820E /* AppModel.swift in Sources */,
 				79523417F1BDC6AE8868641A /* HomeView.swift in Sources */,
 				F2D1825164DD059F2E4E0FD4 /* MeshStore.swift in Sources */,
