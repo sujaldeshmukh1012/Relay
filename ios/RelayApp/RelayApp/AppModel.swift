@@ -159,12 +159,16 @@ final class AppModel: ObservableObject {
 
     func connect(_ p: RelayBLECentral.DiscoveredPeer) {
         guard node?.trust != nil else { banner = "Join a team first: More > Settings & team > Add team invite."; return }
+        if onDemoTeam { banner = "This phone is on its own private demo team, so other team devices cannot trust it. Add your team invite first (Team or More > Settings & team)."; return }
         central.onReady = { [weak self] in self?.startSession() }
         log("connecting \(p.id.uuidString.prefix(8))")
         connectedBLE = p.id.uuidString; sessionRecorded = false; mesh.noteSessionStart(uuid: p.id.uuidString)
         note("Connecting to nearby device \(p.id.uuidString.prefix(4))…", icon: "link", tone: .signal)
         central.connect(peerID: p.id)
     }
+
+    /// True when this phone has no real team invite and is running on its own private demo team (it cannot trust other devices).
+    var onDemoTeam: Bool { guard let t = node?.trust, let me = node?.deviceID else { return false }; return t.authorities[me] != nil }
 
     func disconnect() { session?.close(reason: 0); central.disconnect() }
 
@@ -199,6 +203,7 @@ final class AppModel: ObservableObject {
             note("A nearby device refused item \(id.hex.prefix(6)) (\(c.symbol))", icon: "xmark.octagon.fill", tone: .bad)
         case .error(let err): log("error \(err)")
         case .closed(let r): log("session closed (reason \(r))"); connectedPeerTrusted = false
+            if r == 1103 || r == 1104 { banner = "The other device refused this phone because it is on a different team. Add your team invite (Team or More > Settings & team), then try again." }
             recordSessionEnd(reason: r)
         case .frameDropped(let err): log("frame dropped: \(err.code.symbol)")
         default: break

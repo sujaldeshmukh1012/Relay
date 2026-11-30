@@ -76,8 +76,9 @@ struct LiteMessagesView: View {
                 }
                 Text(model.sessionState.isLive ? "Connected: \(model.sessionState.friendly.title)" : model.peers.isEmpty ? "No devices nearby" : "\(model.peers.count) device\(model.peers.count == 1 ? "" : "s") nearby").font(.system(size: 22, weight: .bold)).foregroundColor(.white)
                 Text(cloud.enabled ? cloud.status : "Cloud relay is off").font(.system(size: 13)).foregroundColor(Theme.heroMuted)
+                if model.onDemoTeam { Text("This phone is not on your team yet. Open the Team tab and add your team invite first, otherwise nearby team devices will refuse it.").font(.system(size: 13, weight: .semibold)).foregroundColor(Color(hex: 0xFFD28B)) }
                 HStack(spacing: 10) {
-                    if let p = model.peers.max(by: { $0.rssi < $1.rssi }), !model.sessionState.isLive {
+                    if model.onDemoTeam { EmptyView() } else if let p = model.peers.max(by: { $0.rssi < $1.rssi }), !model.sessionState.isLive {
                         Button("Connect and share") { model.connect(p) }.buttonStyle(PrimaryButtonStyle(tint: Theme.heroAction, fg: Theme.onHeroAction))
                     } else if model.sessionState.isLive {
                         Button("Disconnect") { model.disconnect() }.buttonStyle(PrimaryButtonStyle(tint: Theme.heroAction, fg: Theme.onHeroAction))

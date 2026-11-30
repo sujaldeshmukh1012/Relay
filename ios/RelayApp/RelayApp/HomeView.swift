@@ -88,12 +88,12 @@ struct HomeView: View {
                     Button("Disconnect") { model.disconnect() }.buttonStyle(PrimaryButtonStyle(tint: Theme.heroAction, fg: Theme.onHeroAction))
                 }
             }
-        } else if !model.infra.workspaceTrusted {
+        } else if !model.infra.workspaceTrusted || model.onDemoTeam {
             HeroCard {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("GET STARTED").font(.system(size: 11, weight: .heavy)).tracking(1.2).foregroundColor(Theme.heroSignal)
                     Text("Join your team").font(.system(size: 26, weight: .bold)).foregroundColor(Theme.heroText)
-                    Text("This phone needs an invite from your team organiser before it can trust nearby devices. Add it under More > Settings & team.").font(.system(size: 14)).foregroundColor(Theme.heroMuted)
+                    Text(model.onDemoTeam ? "This phone is on its own private demo team, so real team devices will not trust it. Add the invite from your team organiser under More > Settings & team." : "This phone needs an invite from your team organiser before it can trust nearby devices. Add it under More > Settings & team.").font(.system(size: 14)).foregroundColor(Theme.heroMuted)
                 }
             }
         } else if let p = strongest {
