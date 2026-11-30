@@ -1,0 +1,29 @@
+{
+  "" : {
+    "diagnostics" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/RelayStoreTests-primary.dia",
+    "emit-module-dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/RelayStoreTests-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/RelayStoreTests-primary-emit-module.dia",
+    "pch" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/RelayStoreTests-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/RelayStoreTests-primary.swiftdeps"
+  },
+  "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/DerivedSources/test_entry_point.swift" : {
+    "const-values" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/test_entry_point.swiftconstvalues",
+    "dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/test_entry_point.d",
+    "diagnostics" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/test_entry_point.dia",
+    "index-unit-output-path" : "/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/test_entry_point.o",
+    "llvm-bc" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/test_entry_point.bc",
+    "object" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/test_entry_point.o",
+    "swift-dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/test_entry_point.swiftdeps",
+    "swiftmodule" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/test_entry_point~partial.swiftmodule"
+  },
+  "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/Tests/RelayStoreTests/StoreTests.swift" : {
+    "const-values" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/StoreTests.swiftconstvalues",
+    "dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/StoreTests.d",
+    "diagnostics" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/StoreTests.dia",
+    "index-unit-output-path" : "/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/StoreTests.o",
+    "llvm-bc" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/StoreTests.bc",
+    "object" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/StoreTests.o",
+    "swift-dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/StoreTests.swiftdeps",
+    "swiftmodule" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Debug/RelayStoreTests-p.build/Objects-normal/arm64/StoreTests~partial.swiftmodule"
+  }
+}

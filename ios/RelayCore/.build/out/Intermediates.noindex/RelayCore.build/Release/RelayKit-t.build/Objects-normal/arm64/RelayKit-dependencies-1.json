@@ -1,0 +1,388 @@
+[
+  {
+    "isFramework" : true,
+    "moduleName" : "Combine",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/Combine.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "CoreFoundation",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/CoreFoundation.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "CryptoKit",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/CryptoKit.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "Darwin",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/Darwin.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "Dispatch",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/Dispatch.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "Foundation",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/Foundation.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "IOKit",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/IOKit.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "LocalAuthentication",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/LocalAuthentication.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "ObjectiveC",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/ObjectiveC.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "Observation",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/Observation.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "RelayFabric",
+    "modulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/Products\/Release\/RelayFabric.swiftmodule\/arm64-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "RelayProsp",
+    "modulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/Products\/Release\/RelayProsp.swiftmodule\/arm64-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "RelayProtocol",
+    "modulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/Products\/Release\/RelayProtocol.swiftmodule\/arm64-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "RelayStore",
+    "modulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/Products\/Release\/RelayStore.swiftmodule\/arm64-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "Swift",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/Swift.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "System",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/System.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "XPC",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/XPC.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_Builtin_float",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/_Builtin_float.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_Concurrency",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/_Concurrency.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation1",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/_DarwinFoundation1.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation2",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/_DarwinFoundation2.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation3",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/_DarwinFoundation3.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_StringProcessing",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/_StringProcessing.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "os",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.0\/os.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CFNetwork.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/CFNetwork-1LATOYL99KC3I2BMWSXGW9VGI.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CFNetwork"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreFoundation.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/CoreFoundation-95POGVYHED4P8ZE56FRNXCS7V.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CoreFoundation"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreServices.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/CoreServices-CSJSRCW0QXCXBMTLP8J8P5GCO.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CoreServices"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/Darwin.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/Darwin-30P964YB5UCM929GYM1A6PADJ.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "Darwin"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/DiskArbitration.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/DiskArbitration-31KE77394S6DT2N7QQEVGNUSP.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "DiskArbitration"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/dispatch.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/Dispatch-ADQ60RHVAGAKMRARI5G7M8W5X.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "Dispatch"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Foundation.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/Foundation-B9S18564JWLN4MPU2LR5MZ0YN.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "Foundation"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/IOKit.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/IOKit-403QCPN2ISL4FTROC7RIIISML.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "IOKit"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/LocalAuthentication.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/LocalAuthentication-DAHO7BZIDQELDQGK1ZIRQOEMW.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "LocalAuthentication"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinBasic.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/MachO-565ZVABQ19ESAWRDH2KILNJ04.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "MachO"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/ObjectiveC.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/ObjectiveC-5J4CC3O334Q689W1SZX1XUGE6.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "ObjectiveC"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/SQLite3.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/SQLite3-6XMK1IS1C0968232PRQS792A1.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "SQLite3"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Security.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/Security-CPOLGBL3GD3RNDP1AHDRS0VRN.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "Security"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/lib\/swift\/shims\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/SwiftShims-1M9IF7L6VRBOEJMBAN0YW5X4F.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "SwiftShims"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/xpc.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/XPC-EYPIC7Z4ZZ2PIH5AA86WMQD9K.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "XPC"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation1.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/_AvailabilityInternal-9IEOLLNORE1NG10NTWK33UKQL.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_AvailabilityInternal"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_float-4HXHSY7C19KOGCNAAMMNYPM6C.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_float"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_inttypes-MLXTO8Q1IOOJP25MGH4A38YV.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_inttypes"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_limits-9DI0IKR6LE75X8XJW9SAK4JNM.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_limits"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_stdarg-94A818GV0OY6X7S40OFK26NX1.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_stdarg"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_stdatomic-19B6DNH9PVMY8PQ8GZ03O86EY.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_stdatomic"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_stdbool-130ZQ8JLSD7NDSMJ4X02PSNWH.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_stdbool"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_stddef-708U4QKIO91C8FRX1XKLGOEJ2.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_stddef"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_stdint-3NJNNCUOH1PUWX1SYE4C05DNV.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_stdint"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation1.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/_DarwinFoundation1-44ZH542HPETSCRHMEZSTBLBVF.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation1"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation2.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/_DarwinFoundation2-DZFXS6EM10JOPUK14YNNGE5NI.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation2"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation3.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/_DarwinFoundation3-D6BQRL3FBLCLLQX9XLZIPW3ON.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation3"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/lib\/swift\/shims\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/_SwiftConcurrencyShims-CIFGDVUE5VZE2X2355DL6ISFK.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_SwiftConcurrencyShims"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/launch.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/launch-6H441U4V60BTTB7A2C2Z51OA7.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "launch"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/libDER\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/libDER-829EAFXJ12UZJZON6C8QMCTU8.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "libDER"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/libkern.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/libkern-93KGIY84BING3FTIW7FAOR1MY.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "libkern"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/os.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/os-813W6HF5B39Y4EA0OBFQ0PLHV.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "os"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/os.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/os_object-64VB6OVZFZT15SYX6L9MS7QEZ.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "os_object"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/os.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/os_workgroup-D6H6HQWVJA9K9VUBK17WLIWHO.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "os_workgroup"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/ptrauth-CZXQM3Q3KA57Y2E4TAWC8HZ0F.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "ptrauth"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/ptrcheck-1URLJ3MWFNK3CEA68XP6AXXFY.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "ptrcheck"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/c_standard_library.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/string_h-CK8E3EN17YEN6BB25DHJL2L21.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "string_h"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation2.modulemap",
+    "clangModulePath" : "\/Users\/sujalbhakare\/Projects\/Hackthon\/FIREBASE_AI_HACKTHON\/relay-core\/ios\/RelayCore\/.build\/out\/SDKExplicitPrecompiledModules\/sys_types-6QPF2IMGEATUV32VEMCLWOAB8.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "sys_types"
+  }
+]

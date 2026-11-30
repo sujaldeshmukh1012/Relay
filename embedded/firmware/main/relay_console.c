@@ -1,0 +1,47 @@
+/* UART provisioning console. STATUS: UNBUILT / UNTESTED.
+ * RELAY MIP-1 does not standardise the provisioning channel (core/spec/06 s2, KNOWN_LIMITATIONS). This tool-side format is
+ * THIS implementation's choice and must be agreed with the other platforms' tooling:
+ *   device -> host (at boot and on request):  `relay-identity <hex COSE_Key>`  and `relay-device-id <hex 32 bytes>`
+ *   host -> device (one line):                `relay-provision <hex canonical CBOR {0:workspace_id bstr32,1:authority COSE_Key,
+ *                                               2:membership_credential COSE_Sign1 bstr,3:policy_epoch uint,4:workspace_epoch uint}>`
+ * The authority signs the credential for the device id printed above; the device validates it before persisting anything. */
+#include "relay_esp.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+
+static const char *TAG = "relay_console";
+static relay_node *s_n;
+
+static void print_identity(void) {
+  uint8_t k[80]; size_t kn = relay_cose_key_encode(s_n->id.x, s_n->id.y, k, sizeof k);
+  printf("relay-identity "); for (size_t i = 0; i < kn; i++) printf("%02x", k[i]); printf("\n");
+  printf("relay-device-id "); for (int i = 0; i < 32; i++) printf("%02x", s_n->id.id[i]); printf("\n");
+}
+static int unhex(const char *h, uint8_t *o, size_t cap) {
+  size_t n = strlen(h); while (n && (h[n - 1] == '\n' || h[n - 1] == '\r' || h[n - 1] == ' ')) n--;
+  if (n % 2 || n / 2 > cap) return -1;
+  for (size_t i = 0; i < n / 2; i++) { unsigned v; if (sscanf(h + 2 * i, "%2x", &v) != 1) return -1; o[i] = (uint8_t)v; }
+  return (int)(n / 2);
+}
+static void provision(const char *hex) {
+  static uint8_t blob[1400]; int n = unhex(hex, blob, sizeof blob);
+  if (n < 0 || relay_cbor_validate(blob, (size_t)n, 0) != 0) { printf("relay-provision ERR bad-encoding\n"); return; }
+  relay_cur c = relay_cur_make(blob, (size_t)n), f; const uint8_t *ws, *ak, *cred; size_t wn, akn, cn; uint64_t pe = 0, we = 0;
+  if (!rc_map_find(&c, 0, &f) || !rc_bstr(&f, &ws, &wn) || wn != 32 || !rc_map_find(&c, 1, &f) || !rc_span(&f, &ak, &akn) ||
+      !rc_map_find(&c, 2, &f) || !rc_bstr(&f, &cred, &cn) || !rc_map_find(&c, 3, &f) || !rc_uint(&f, &pe) || !rc_map_find(&c, 4, &f) || !rc_uint(&f, &we)) { printf("relay-provision ERR schema\n"); return; }
+  int rc = relay_node_provision(s_n, ws, ak, akn, cred, cn, pe, we);
+  printf("relay-provision %s %d\n", rc == 0 ? "OK" : "ERR", rc);
+}
+static void console_task(void *a) {
+  static char line[3000]; print_identity();
+  for (;;) {
+    if (!fgets(line, sizeof line, stdin)) { vTaskDelay(pdMS_TO_TICKS(100)); continue; }
+    if (!strncmp(line, "relay-provision ", 16)) provision(line + 16);
+    else if (!strncmp(line, "relay-identity", 14)) print_identity();
+  }
+}
+void relay_console_start(relay_node *n) { s_n = n; xTaskCreate(console_task, "relay_console", 8192, NULL, 3, NULL); (void)TAG; }

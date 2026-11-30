@@ -1,0 +1,17 @@
+# relay_core: portable C11 library. Backend selected by RELAY_CRYPTO_BACKEND (openssl for host tests).
+cmake_minimum_required(VERSION 3.16)
+if(NOT DEFINED RELAY_CRYPTO_BACKEND)
+  set(RELAY_CRYPTO_BACKEND openssl)
+endif()
+set(RELAY_CORE_SRCS src/relay_cbor.c src/relay_object.c src/relay_prosp.c src/relay_caps.c src/relay_fabric.c
+    src/relay_store.c src/relay_node.c src/relay_session.c src/relay_errors.c src/relay_ble.c)
+add_library(relay_core STATIC ${RELAY_CORE_SRCS} crypto/relay_crypto_${RELAY_CRYPTO_BACKEND}.c)
+target_include_directories(relay_core PUBLIC include)
+target_compile_features(relay_core PUBLIC c_std_11)
+if(RELAY_CRYPTO_BACKEND STREQUAL "openssl")
+  find_package(OpenSSL 3 REQUIRED)
+  target_link_libraries(relay_core PUBLIC OpenSSL::Crypto)
+  add_library(relay_host_logdev STATIC host/relay_host_logdev.c)
+  target_link_libraries(relay_host_logdev PUBLIC relay_core)
+endif()
+target_compile_options(relay_core PRIVATE -Wall -Wextra -Wno-unused-parameter)

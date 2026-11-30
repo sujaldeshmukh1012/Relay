@@ -1,0 +1,4 @@
+module RelayBLE {
+header "RelayBLE-Swift.h"
+export *
+}

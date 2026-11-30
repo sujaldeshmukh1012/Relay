@@ -1,0 +1,12 @@
+{
+  "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/Sources/RelayFabric/Frame.swift" : {
+    "abi-baseline-json" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Release/RelayFabric-t.build/Objects-normal/arm64/RelayFabric.abi.json",
+    "const-values" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Release/RelayFabric-t.build/Objects-normal/arm64/RelayFabric-primary.swiftconstvalues",
+    "dependencies" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Release/RelayFabric-t.build/Objects-normal/arm64/RelayFabric-primary.d",
+    "diagnostics" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Release/RelayFabric-t.build/Objects-normal/arm64/RelayFabric-primary.dia",
+    "objc-header" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Release/RelayFabric-t.build/Objects-normal/arm64/RelayFabric-Swift.h",
+    "swiftdoc" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Release/RelayFabric-t.build/Objects-normal/arm64/RelayFabric.swiftdoc",
+    "swiftmodule" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Release/RelayFabric-t.build/Objects-normal/arm64/RelayFabric.swiftmodule",
+    "swiftsourceinfo" : "/Users/sujalbhakare/Projects/Hackthon/FIREBASE_AI_HACKTHON/relay-core/ios/RelayCore/.build/out/Intermediates.noindex/RelayCore.build/Release/RelayFabric-t.build/Objects-normal/arm64/RelayFabric.swiftsourceinfo"
+  }
+}

@@ -1,0 +1,57 @@
+name: RelayApp
+options:
+  bundleIdPrefix: org.relay.reference
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    # Set DEVELOPMENT_TEAM to your own (free) team to run on a device; the simulator build needs no signing.
+    DEVELOPMENT_TEAM: ""
+packages:
+  RelayCore:
+    path: ../RelayCore
+targets:
+  RelayApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: RelayApp
+      # Frozen conformance vectors (read-only, from core/) bundled so Diagnostics can run them on the device.
+      - path: ../../core/conformance/vectors
+        type: folder
+        buildPhase: resources
+      - path: ../../core/registry
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: RelayCore
+        product: RelayProtocol
+      - package: RelayCore
+        product: RelayFabric
+      - package: RelayCore
+        product: RelayStore
+      - package: RelayCore
+        product: RelayProsp
+      - package: RelayCore
+        product: RelayBLE
+      - package: RelayCore
+        product: RelayKit
+      - package: RelayCore
+        product: RelayConformance
+    info:
+      path: RelayApp/Info.plist
+      properties:
+        CFBundleDisplayName: RELAY
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSBluetoothAlwaysUsageDescription: "RELAY uses Bluetooth to exchange signed objects with nearby RELAY devices. No data leaves the local link."
+        UIRequiredDeviceCapabilities:
+          - bluetooth-le

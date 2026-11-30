@@ -1,0 +1,13 @@
+menu "RELAY"
+  config RELAY_ENABLE_LVGL
+    bool "Enable optional LVGL status view (stub)"
+    default n
+    help
+      Optional and lowest priority. Requires an LVGL display driver component supplied by the board port (none is provided).
+  config RELAY_DEMO_CONTRACT_HOOK
+    bool "Evaluate stored MISSION_CONTRACTs after each session and persist VERIFICATION_RESULT"
+    default y
+  config RELAY_LOG_PROTOCOL
+    bool "Verbose protocol logging"
+    default n
+endmenu
