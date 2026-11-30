@@ -1,7 +1,7 @@
 # RELAY | Product and UI Design Specification
 
 **Document:** `design.md`  
-**Version:** 3.0 (supersedes v2.0; visual identity and interaction refinement)  
+**Version:** 3.1 (adds the Signal secondary color, plain-language rules, device/location data rules, the Mesh view and the embedded Pocket screens; supersedes 3.0 where they differ)  
 **Targets:** Native iOS, native Android, ESP32-class embedded displays  
 **Protocol baseline:** RELAY Core v1.0.0 / MIP-1, subject to the canonical repository  
 **Status:** Production-oriented UI implementation specification; not evidence of release readiness, implemented features or a protocol amendment
@@ -49,7 +49,7 @@ MIP-1 uses both phones as BLE centrals and the ESP32 as a peripheral. A phone ca
 
 ### 3.1 Creative direction: precision in the field
 
-RELAY should feel like premium professional field equipment translated into software: confident, tactile, composed and fast. The identity is **midnight ink, warm paper and electric cobalt**. It must not look like a default Settings app, a generic SaaS dashboard, a sci-fi console or a generative-AI wrapper. Minimalism means fewer, better-designed elements, not an absence of visual character.
+RELAY should feel like premium professional field equipment translated into software: confident, tactile, composed and fast. The identity is **midnight ink, warm paper and electric cobalt, with signal teal as the secondary color** (v3.1). It must not look like a default Settings app, a generic SaaS dashboard, a sci-fi console or a generative-AI wrapper. Minimalism means fewer, better-designed elements, not an absence of visual character.
 
 Use these existing product surfaces as visual and interaction references. Review the linked pages and available official screenshots before implementation. Borrow principles, not proprietary assets, exact screen copies or product-specific claims.
 
@@ -100,8 +100,19 @@ Use a warm off-white main canvas and white content surfaces in light mode. Dark 
 | `danger` | `#B2263A` | `#FF9EAC` | Invalid, blocked, destructive action |
 | `conflict` | `#865000` | `#FFD28B` | Conflict, separately named/icon-coded |
 | `info` | `#46536A` | `#B9C5D8` | Unsupported or informational |
+| `signal` | `#0B8F8A` | `#52D6CC` | **Secondary color (v3.1).** Live radio link, mesh edges, active transfer, "carried" data. Never a verification verdict |
+| `signalSoft` | `#DDF3F1` | `#143A3C` | Tinted background for signal-colored chips and icon plates |
+| `heroSignal` | `#52D6CC` | `#52D6CC` | Signal color on the midnight hero surface (eyebrow text, progress, live ring) |
 
 On the featured dark surface, use the dark-mode semantic foregrounds in either appearance. A state always includes text and an appropriate icon; color alone is insufficient. Use `accentSoft` for a selected filter or actionable context, not for a supported verdict. Avoid low-contrast gray text. Check text and interactive boundaries against their actual composited backgrounds; decorative separators need not be control borders. Use native high-contrast and reduced-transparency settings when applicable.
+
+**Secondary color rules (v3.1).**
+
+1. Cobalt (`accent`) remains the color of actions and selection. Signal teal (`signal`) is the color of **things that are live or in motion on the radio**: a connected link, an in-range device edge, the exchange step of a session, a bytes-moving transfer, data the device is carrying for others. If an element is not about the link, mesh or transfer, it is not teal.
+2. Teal is **never** a verdict. Supported stays green, Incomplete/Stale/Conflicted amber, Blocked/Invalid red, Unsupported neutral. Teal and green must not appear side by side meaning the same thing; a supported mission never uses teal.
+3. Use at most two teal elements per card. Do not tint whole screens or large areas teal. The midnight hero may carry one faint teal circle (at most 12% opacity, clipped to the card) as a brand mark; no gradients, glows or blurs.
+4. Every teal state also carries text and an icon (color is never the only signal). Check teal text and edges for contrast on both `surface` and `hero`.
+5. On the embedded display teal is used for the 3 px hero underline, the live-link status text, the link icon plate and the live step of the session checklist.
 
 ### 3.3 Typography, spacing and surface rules
 
@@ -137,6 +148,48 @@ The Proof Path is a compact, vertically flowing requirement tree. It is not a de
 - The summary shows a textual verification state, reason and scope. Optional counts must be derived from the runtime, explicitly scoped to displayed requirements, and must not be rendered as a percentage or global safety rating. If dependencies are missing, show that fact instead of guessing progress.
 - Provide a linear accessible text representation of the tree, with group semantics announced by screen readers. Embedded uses the same symbols and labels with a single-level expandable list and no expensive custom canvas.
 
+### 3.3b Plain-language rules (v3.1)
+
+The product must be understandable by someone who has never read the protocol. Protocol vocabulary lives in **Lab/Diagnostics only**.
+
+- Primary screens never show protocol names (HELLO, ATT, CBOR, COSE, inventory, credit, ACK types, state-machine names). They use the phrases below and offer the exact protocol name only inside a Lab/details disclosure.
+- Every screen has one sentence that says what it is for. Every non-obvious number has a unit and a label that says what it counts.
+- Every state has a title and a one-line meaning. Every failed or unavailable item says what the user can do.
+- Words are real: `Verified` only after a signature and credential check; `Saved by a device` for a relay receipt, never `Delivered`; `Signal` for RSSI, never `Distance`.
+
+| Protocol state | Say |
+|---|---|
+| connected / hello / version | Link open · Introducing devices |
+| authenticating | Verifying identity |
+| authenticated / authorized | Trusted |
+| capabilities / limits | Agreeing limits |
+| inventory exchanged | Comparing contents |
+| transferring | Exchanging objects |
+| closing / closed | Session ended |
+
+A session is shown as a six-step progression: **Link, Identity, Trust, Limits, Contents, Exchange**. Completed steps are checked, the current step is marked, future steps are muted. The progression is derived from the real session state only.
+
+| Verdict | Meaning line |
+|---|---|
+| Supported | Every requirement is met by accepted evidence. |
+| Incomplete | Some required evidence is still missing. |
+| Blocked | A requirement failed or a blocking condition applies. |
+| Conflicted | Trusted sources contradict each other. |
+| Stale | Evidence exists but is too old to count. |
+| Unsupported | This device cannot evaluate part of the contract. |
+| Invalid | The contract or data failed validation. |
+
+Requirement values in the Proof Path read **Met / Not met / Missing / Conflict / Stale**, not true/false/unknown.
+
+### 3.3c Device and location data (v3.1)
+
+Screens may show real readings from the device the app runs on, in a **This phone / Device** card. Show only what the platform actually provides; never estimate or invent.
+
+- **Phone card:** model identifier and OS version, battery level and charging state, Low Power Mode, thermal state, connectivity type (Wi-Fi, cellular, offline; RELAY itself never needs it), this device's short ID, and location.
+- **Location:** `latitude, longitude`, horizontal accuracy (`± m`), altitude, speed, true heading and fix age, plus an optional place name. Location permission is requested **only when the user taps "Show my location"**, with a one-sentence reason. States: not requested, denied (offer **Open Settings**), waiting for a fix, live. Location is a display of the phone's own position. It is **never attached to evidence, messages or any signed object and never sent to another device** unless a later protocol version defines it and the user opts in per item. Place-name lookup is cosmetic and may need the internet; the screen must work without it.
+- **Embedded:** show chip, Bluetooth address, CPU speed, internal chip temperature, uptime, free fast memory and lowest level since boot, extra memory, flash size, storage fill and firmware version. An embedded board without a GPS or battery sensor shows neither (no placeholder values).
+- Readings that change (battery, uptime, memory, signal, ages) refresh live. Relative times ("12 s ago") re-evaluate every second on mobile and every two seconds on embedded.
+
 ### 3.4 Native component selection
 
 | Pattern | iOS | Android | Embedded |
@@ -155,14 +208,15 @@ Prefer stable APIs available on the project's minimum OS versions. Do not copy p
 
 ### 4.1 Mobile navigation
 
-Use four persistent bottom destinations: **Home**, **Missions**, **Network**, **Messages**. Evidence capture is a contextual action inside a mission or via a specific witness request on Home, not a separate persistent destination. Transfers, Settings, AI and RELAY Lab are secondary routes. Use native navigation stacks and system back behavior. Preserve selected tab and scroll position when switching.
+Use five persistent bottom destinations (v3.1): **Home**, **Mesh**, **Missions**, **Messages**, **More**. Evidence capture is a contextual action inside a mission or via a specific witness request on Home, not a separate persistent destination. Transfers, Settings, AI and RELAY Lab are secondary routes. Use native navigation stacks and system back behavior. Preserve selected tab and scroll position when switching.
 
 | Destination | Purpose | Child routes |
 |---|---|---|
 | Home | Workspace overview, next action, recent activity | Setup, relevant transfer details, infrastructure health, Settings |
 | Missions | Verification work | Mission detail, evidence capture, witness requests, proof details, contract creation/import |
-| Network | Nearby devices and trust | Peer detail, enrollment, session details, transfer queue |
+| Mesh | Real devices around this phone, trust and links | Mesh graph, device list, device detail, carried-data panel, scan/connect/disconnect |
 | Messages | Human communication | Conversation, compose, message delivery detail |
+| More | Secondary routes | Add evidence, System (identity, workspace trust, startup checks), Lab (counters, event log, self-tests) |
 | Settings (header) | Identity and policies | Workspace, appearance, privacy, AI execution, permissions, storage, infrastructure health, Diagnostics / Lab |
 
 On tablets or larger Android displays, adapt to a navigation rail or split view. A mission list and selected mission can appear side by side. Do not require a tablet to access any core feature.
@@ -196,6 +250,10 @@ Returning trusted users bypass onboarding. Denied Bluetooth permissions do not p
 ### S02. Home
 
 **Goal:** Return to meaningful work immediately. This is the flagship visual screen.
+
+**v3.1 composition (supersedes the order below where they differ).** 1) Status chips (workspace, Bluetooth, works offline) in one non-wrapping row. 2) One midnight hero whose content follows the real situation: **Live link** (title from the plain-language table, six-step progression, objects sent/received, data moved, handshake time, Disconnect), **Nearby** (count of devices in range, signal quality and dBm, Connect and sync), **Scanning**, **Ready / no device in range** (Scan), or **Join a workspace** when no workspace credential is pinned. 3) Needs attention (Bluetooth unavailable, storage nearly full, conflicting evidence, location off). 4) **This device holds**: four metric tiles (signed objects, missions, evidence records, objects waiting for a peer) and the time of the last sync. 5) **This phone** card (section 3.3c). 6) **Recent activity**: plain-language, real events with relative times, newest first.
+
+Original description (retained for the featured-mission variant):
 
 Use a native root toolbar with workspace name and Settings. Under the large `Home` title, show a concise actual readiness line (`Nearby ready · No internet`). Do not use a generic greeting. Arrange content as follows:
 
@@ -316,7 +374,17 @@ Display observation value, units, source identity, source authorization, origin 
 
 For conflicts, show the competing observations as consecutive labeled sections (side by side only on wide screens), with their respective sources and times. Do not choose a winner based on recency, UI order or AI confidence. Offer a witness request, correction or invalidation only when the user's authorization and the protocol allow it. Preserve historical evidence; a correction is a new object, not a destructive edit.
 
-### S08. Network and peer discovery
+### S08a. Mesh view (v3.1, replaces the mobile Network destination)
+
+**Goal:** show this phone's real neighbourhood of RELAY devices and what it is carrying, in terms a first-time user understands.
+
+**Truth rules.** The Mesh view draws only devices this phone has actually **observed** (a Bluetooth advertisement) or **authenticated** (a session), plus workspace **members** known from credentials and marked as not seen. It is a viewpoint of store-carry-forward exchange, **not a routing map**: MIP-1 has no multi-hop routing, so no line may suggest a message travelling through several devices. Edges are real Bluetooth links only. RSSI is shown as **signal quality and dBm, never as distance**, and never moves a node. The registry of known devices persists on the phone and records first/last seen, sessions, verified sessions, bytes and objects sent/received/refused and the last close code; entries can be forgotten.
+
+**Layout.** 1) Three tiles: linked now, in range, known devices. 2) **Your mesh** graph: this phone in the centre (dark disc, teal ring while a session is live), up to eight devices on a ring in a stable order (live, in range, then most recently seen). Edge styles: **live link** solid teal 3.5 pt; **in range** dashed cobalt; **seen before** dotted muted. A legend states the three styles. Tapping a node opens its detail. 3) **Devices** list with state chip (Linked / In range / Not in range), a Verified chip after a session verified it, signal bars and chevron. 4) **Carried by this phone**: signed objects stored, objects waiting for a peer, partly received transfers (resumable), storage used, and totals sent/received across sessions. 5) One explanatory paragraph: devices carry signed data when they meet; a phone can hand objects to a device and another phone can collect them later; no multi-hop routing.
+
+**Device detail** (sheet): state header with the session progression when live; trust (Verified workspace member / Member on file / Not verified, with the reason trust is not yet established); roles from the credential in words; signal; last and first seen; sessions; objects sent, received, refused; bytes; last session end with close code; negotiated capabilities when live; device ID, the phone-local Bluetooth ID, the rotating advertised temp ID labelled unauthenticated, advertised capability bits; and the context action (Disconnect, Connect and sync, or Forget this device).
+
+### S08. Network and peer discovery (superseded on mobile by S08a; still the embedded Link screen's reference)
 
 Use a compact readiness surface with a device-type glyph, actual local role, Bluetooth state and current session status. Below it, use a native Bluetooth-style grouped list: `Nearby`, `Trusted / previously seen`, and `Incompatible` sections as relevant. Separate actual discoveries from historical devices. Do not add speculative network maps or decorative radar. A small session diagram is permitted only in session detail and must depict the actual observed link or explicitly historical transfer. Each peer row shows display name or short temporary identifier, a concise current session or trust status, and chevron or native detail affordance. Role, version, transport, signal and last observed time belong in peer details unless needed for immediate decisions. RSSI, if exposed, is labeled signal strength rather than distance.
 
@@ -438,6 +506,8 @@ Mobile user drafts a mission using supported cloud inference -> captures an obse
 
 ## 9. Embedded reference layout
 
+**v3.1 Pocket screens (320x480 portrait, light tokens, LVGL).** Home = midnight hero (eyebrow `RELAY POCKET`, title from the plain-language table or `Needs setup` / `Fault`, one line with workspace short ID and uptime, 3 px teal underline) + optional **Needs attention** row + a 2x2 tile grid (**missions, evidence records, objects stored n/48, time since last object**) + a grouped list **Missions, Link, Device, Workspace** + footer `Bluetooth LE only. Internet is never used.` A Messages row is omitted until the board implements messages (omit, do not fake). **Missions**: one row per contract with short ID, verdict label with glyph and color, and the verdict meaning line; header summarises counts; states the true total when the list is capped. **Link**: six-step checklist (done, now, pending), Bluetooth state (the board never scans), verified phone ID, signal quality with dBm, packet size, objects saved/refused this session. **Device**: device ID, Bluetooth address, chip, CPU speed, chip temperature, uptime, fast and extra memory, flash size, storage (objects and log fill with an honest note that there is no compaction), firmware version and build date, node state. **Workspace**: trusted state, workspace ID, authority, policy epoch, member count and a member list with roles in words; when not provisioned it shows the setup steps instead. Live screens (Home, Link, Device) refresh every 2 s; others redraw only on a real change; scroll position is preserved. Fonts: 12 / 14 / 16 / 20 / 24 px Montserrat; touch rows at least 60 px, back target 120x44. Use only ASCII punctuation in strings (the bundled fonts have no middle dot or arrows).
+
 The reference layout is portrait and adapts to the actual board profile. A 320x480 canvas is an illustrative design baseline; verify resolution, rotation, touch mapping, font memory and usable display area on the physical board before finalizing. Support a landscape layout if the board requires it. Do not hard-code LCD controller or pin configuration in the UI layer.
 
 ```text
@@ -494,6 +564,11 @@ Additional mission templates, expanded contract editor, QR/file exchange where s
 
 A release candidate must be assessed against actual runtime behavior:
 
+- [ ] (v3.1) Teal is used only for live link, mesh, transfer or carried data and never for a verdict; every teal state has text and an icon.
+- [ ] (v3.1) No protocol vocabulary on primary screens; the six-step session progression and the verdict meaning lines match section 3.3b.
+- [ ] (v3.1) The Mesh view shows only observed, authenticated or credential-known devices, labels each correctly, never converts RSSI to distance and implies no multi-hop routing.
+- [ ] (v3.1) Location is requested only on user tap, handles denied/restricted/no-fix, and never enters a signed object or leaves the device.
+- [ ] (v3.1) Every number on the Home, Mesh and embedded Device screens is a live reading or a persisted real count; no placeholder values for sensors the device lacks.
 - [ ] First launch and returning launch work without internet for mandatory core functions.
 - [ ] Identity, permission and storage failures have distinct, actionable states.
 - [ ] Workspace trust is explicit; discovery does not automatically authorize exchange.
@@ -604,6 +679,8 @@ Implement the visual identity in shared per-platform theme tokens first, then re
 
 Place this file at the root of the RELAY implementation workspace as `design.md`. Every platform agent must read it alongside the pinned core specification before building screens. Implement native UI components against actual runtime interfaces and events. Keep the core specification read-only; report any discrepancy in a shared issue log rather than redefining protocol behavior in the UI.
 
-**Decisions made in this revision:** retained the four mobile destinations and embedded navigation semantics; introduced the midnight/ivory/cobalt palette, one featured mission surface, a signature Proof Path, more expressive typography, selective grouped surfaces and a matching embedded identity. Retained native controls, contextual AI, secondary research diagnostics and all protocol constraints. These are product design decisions, not changes to the infrastructure.
+**Decisions made in v3.1 (2026-11-30):** added the Signal teal secondary color with strict rules; introduced plain-language mapping tables and moved protocol names to Lab; added device and location readings with consent and privacy rules; replaced the mobile Network destination with the Mesh view (real observed/known devices, store-carry-forward, no routing claims); moved Evidence, System and Lab under More with a contextual Add evidence action in Missions; defined the embedded Pocket screens (Home tiles, Missions, Link, Device, Workspace) and removed the Messages row until implemented. Built and compile-checked on iOS (simulator) and ESP32 (PlatformIO); visual review on hardware is still required.
+
+**Decisions made in v3.0:** retained the four mobile destinations and embedded navigation semantics; introduced the midnight/ivory/cobalt palette, one featured mission surface, a signature Proof Path, more expressive typography, selective grouped surfaces and a matching embedded identity. Retained native controls, contextual AI, secondary research diagnostics and all protocol constraints. These are product design decisions, not changes to the infrastructure.
 
 **Open validation:** the actual frozen core repository and platform implementations were not inspected when writing this brief. Product references are design inspirations and links for implementation review, not a new pixel-level audit of installed apps. No production UI has been built or tested by this revision. Exact registry mappings, supported enrollment/transport extensions, hardware display geometry, Firebase model availability, accessibility, physical interoperability and measured research results must be verified against the implementation. The proposed research contribution and patentability remain unvalidated. Use synthetic or otherwise authorized non-sensitive exercise data until the security and privacy profile is independently reviewed.
