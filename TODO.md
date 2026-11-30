@@ -179,6 +179,13 @@ Order set by the user: (1) commit changes, (2) Firebase part, (3) finish remaini
 - [ ] T9.3 Remaining nuances (was): board verdict stays INCOMPLETE (T4f) -> make the verify loop demo-ready (evidence on phone -> board Supported); other HW/SW nuances found while rehearsing
 - [ ] T9.4 Demo: rehearsal script + shot list, submission text (what it is, what works, honest limits). I cannot record the video myself.
 
+### T10 [~] Post power-cycle review (user photos 2026-11-30 ~14:55)
+Observed: after a power cycle + reconnect the board shows 12 missions, 10 evidence records, 42/48 objects, workspace trusted (persistence OK); phone hero shows `Comparing contents` (stage 5 of 6), 0 sent / 0 received, board Link also `Comparing contents`; phone holds 46 objects / 15 missions, "3 waiting for a peer". Board Missions row says "0 supported, 0 incomplete" because the demo hook only evaluates after a session ends (nothing evaluated since boot).
+UI issues: (phone) Mesh edges run through labels; tiles unequal height; stepper labels wrap; Home pills cut off; stale never-seen member in graph. (board) none visible beyond verdict-after-boot.
+- [x] Phone fixes DONE (simulator build OK; user must re-run from Xcode): label backgrounds, equal tiles (short labels), stepper min scale, 2 pills, hide never-seen members from the graph (still listed)
+- [x] Board DONE + FLASHED + LOG-CONFIRMED: boot log shows `relay_demo: contract 0b72a757 -> SUPPORTED`, 3faef220, 5bcee159, 5ff8193c ... -> SUPPORTED, one every ~2.7 s right after boot (independent on-board verification from a fresh boot). Board: evaluate missions in small steps (one per worker item) at boot and after sessions so BLE stays responsive; Home row shows "Checking missions..." until verdicts exist
+- [ ] Why did the session idle at Comparing contents with 0/0? Need board serial log of a reconnect (capture died earlier). The phone has 3 objects the board lacks, so the board should request them. Investigate after flashing the new firmware.
+
 ### T2 [ ] Verify display touch + orientation (user to answer)
 ### T3 [ ] BLE advertising/GATT check with nRF Connect (user, 5 characteristics, UUID 7e1a0001-6d4b-4c52-8f21-52454c415931)
 ### T4 [ ] iPhone <-> ESP32 physical session (scenario core/conformance/scenarios/ios-android-esp32.md, steps 1-12 without Android)

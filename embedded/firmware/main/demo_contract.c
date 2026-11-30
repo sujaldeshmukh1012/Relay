@@ -24,25 +24,29 @@ static uint32_t input_fingerprint(relay_node *n) {
   }
   return h | 1u;
 }
-void demo_contract_evaluate_all(relay_node *n) {
-  uint32_t fp = input_fingerprint(n); if (fp == s_last_fp) return;       /* nothing that affects a verdict changed */
+/* Incremental evaluation: begin() snapshots the contract list, step() evaluates ONE contract (~1-2 s) so BLE work can interleave. */
+static uint8_t s_ids[RELAY_STORE_MAX_OBJECTS][32]; static size_t s_nids, s_idx; static uint32_t s_fp_pending;
+bool demo_contract_begin(relay_node *n) {
+  uint32_t fp = input_fingerprint(n); if (fp == s_last_fp) return false;       /* nothing that affects a verdict changed */
   const relay_obj_info *list[RELAY_STORE_MAX_OBJECTS]; size_t k = relay_store_list(&n->store, list, RELAY_STORE_MAX_OBJECTS);
-  uint8_t ids[RELAY_STORE_MAX_OBJECTS][32]; size_t nc = 0;
-  for (size_t i = 0; i < k; i++) if (list[i]->type == RELAY_MT_MISSION_CONTRACT) memcpy(ids[nc++], list[i]->oid, 32);   /* copy: evaluation adds objects */
+  s_nids = 0; s_idx = 0; s_fp_pending = fp;
+  for (size_t i = 0; i < k; i++) if (list[i]->type == RELAY_MT_MISSION_CONTRACT) memcpy(s_ids[s_nids++], list[i]->oid, 32);
   { size_t ev = 0, big = 0, cov = 0, inv = 0, maxsz = 0;
     for (size_t i = 0; i < k; i++) {
       uint16_t t = list[i]->type; if (t == RELAY_MT_EVIDENCE_ATOM) { ev++; if (list[i]->size > RELAY_NODE_EVAL_OBJ_BYTES) big++; if (list[i]->size > maxsz) maxsz = list[i]->size; }
       else if (t == RELAY_MT_COVERAGE_ATTESTATION) cov++; else if (t == RELAY_MT_INVALIDATION) inv++;
     }
     ESP_LOGI(TAG, "inputs: %u contracts, %u evidence (%u larger than the %u B evaluator cap, max %u B), %u coverage, %u invalidation, %u objects total",
-             (unsigned)nc, (unsigned)ev, (unsigned)big, (unsigned)RELAY_NODE_EVAL_OBJ_BYTES, (unsigned)maxsz, (unsigned)cov, (unsigned)inv, (unsigned)k); }
+             (unsigned)s_nids, (unsigned)ev, (unsigned)big, (unsigned)RELAY_NODE_EVAL_OBJ_BYTES, (unsigned)maxsz, (unsigned)cov, (unsigned)inv, (unsigned)k); }
+  return s_nids > 0;
+}
+bool demo_contract_step(relay_node *n) {
+  if (s_idx >= s_nids) return false;
   relay_epoch e = { RELAY_EPOCH_WORKSPACE, n->trust.workspace_epoch, 0 };
-  for (size_t i = 0; i < nc; i++) {
-    vTaskDelay(pdMS_TO_TICKS(20));          /* let the idle task and the BLE tasks run between 2 s evaluations */
-    relay_eval_out out; int rc = relay_node_evaluate_contract_ex(n, ids[i], &e, RELAY_TC_UNTRUSTED, &out, PERSIST_RESULTS);
-    if (rc == 0) relay_status_set_verdict(ids[i], out.state);
-    if (rc == 0) ESP_LOGI(TAG, "contract %02x%02x%02x%02x -> %s", ids[i][0], ids[i][1], ids[i][2], ids[i][3], relay_state_name(out.state));
-    else ESP_LOGW(TAG, "contract evaluation rc=%d (%s)", rc, relay_err_name(rc));
-  }
-  s_last_fp = input_fingerprint(n);
+  const uint8_t *id = s_ids[s_idx++];
+  relay_eval_out out; int rc = relay_node_evaluate_contract_ex(n, id, &e, RELAY_TC_UNTRUSTED, &out, PERSIST_RESULTS);
+  if (rc == 0) { relay_status_set_verdict(id, out.state); ESP_LOGI(TAG, "contract %02x%02x%02x%02x -> %s", id[0], id[1], id[2], id[3], relay_state_name(out.state)); }
+  else ESP_LOGW(TAG, "contract evaluation rc=%d (%s)", rc, relay_err_name(rc));
+  if (s_idx >= s_nids) { s_last_fp = s_fp_pending; return false; }
+  return true;
 }

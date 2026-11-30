@@ -214,7 +214,10 @@ static void scr_home(const relay_status_t *s) {
   lv_obj_t *g = group(b);
   char sub1[48], sub2[48], sub3[48];
   int v_ok = 0, v_inc = 0; for (int i = 0; i < s->n_contracts; i++) { if (s->contracts[i].state == RELAY_S_SUPPORTED) v_ok++; else if (s->contracts[i].state == RELAY_S_INCOMPLETE) v_inc++; }
-  if (!s->n_contract) snprintf(sub1, sizeof sub1, "None received yet"); else snprintf(sub1, sizeof sub1, "%d supported, %d incomplete", v_ok, v_inc);
+  int v_unk = 0; for (int i = 0; i < s->n_contracts; i++) if (s->contracts[i].state < 0) v_unk++;
+  if (!s->n_contract) snprintf(sub1, sizeof sub1, "None received yet");
+  else if (v_unk == s->n_contracts) snprintf(sub1, sizeof sub1, "Checking %u missions...", (unsigned)s->n_contract);
+  else snprintf(sub1, sizeof sub1, "%d supported, %d incomplete%s", v_ok, v_inc, v_unk ? ", checking more" : "");
   snprintf(sub2, sizeof sub2, "%s", s->connected ? session_title(s->session_state) : s->advertising ? "Visible, waiting for a phone" : "Not advertising");
   snprintf(sub3, sizeof sub3, "Memory, temperature, storage");
   nav_row(g, LV_SYMBOL_LIST, C_ACCENT, "Missions", sub1, SCR_MISSIONS, false);

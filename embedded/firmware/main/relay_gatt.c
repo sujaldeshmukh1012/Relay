@@ -27,7 +27,7 @@ static const char *TAG = "relay_gatt";
 #define RELAY_UUID128(n) BLE_UUID128_INIT(0x31, 0x59, 0x41, 0x4c, 0x45, 0x52, 0x21, 0x8f, 0x52, 0x4c, 0x4b, 0x6d, (n), 0x00, 0x1a, 0x7e)
 static const ble_uuid128_t u_svc = RELAY_UUID128(0x01), u_ctl = RELAY_UUID128(0x02), u_rx = RELAY_UUID128(0x03), u_tx = RELAY_UUID128(0x04), u_st = RELAY_UUID128(0x05);
 
-enum { IT_VALUE, IT_CONNECT, IT_DISCONNECT, IT_MTU, IT_TICK, IT_TEST };
+enum { IT_VALUE, IT_CONNECT, IT_DISCONNECT, IT_MTU, IT_TICK, IT_TEST, IT_EVAL_BEGIN, IT_EVAL_STEP };
 typedef struct { uint8_t type, ch; uint16_t len; uint8_t d[256]; } item_t;
 
 static uint32_t s_rx_drops;
@@ -38,6 +38,7 @@ static uint16_t s_conn = BLE_HS_CONN_HANDLE_NONE, s_h_ctl, s_h_rx, s_h_tx, s_h_s
 static bool s_sub_ctl_ind, s_sub_tx_notify, s_sub_st_notify; static size_t s_att = 20;
 static uint32_t s_adv_window = UINT32_MAX; static uint32_t s_seen_stored;
 
+static void post_item(int type) { item_t t; memset(&t, 0, 4); t.type = (uint8_t)type; if (s_q) xQueueSend(s_q, &t, 0); }
 static uint64_t mono_s(void) { return (uint64_t)(esp_timer_get_time() / 1000000); }
 bool relay_gatt_connected(void) { return s_conn != BLE_HS_CONN_HANDLE_NONE; }
 
@@ -112,10 +113,20 @@ static void relay_worker(void *arg) {
       case IT_CONNECT: relay_link_init(&s_link, s_node, true, false, s_att, &lio, mono_s()); relay_link_start(&s_link); break;
       case IT_MTU: relay_link_set_att(&s_link, it.len); break;
       case IT_TICK: relay_session_tick(&s_link.sess); read_rssi(); break;
+      case IT_EVAL_BEGIN:
+#if CONFIG_RELAY_DEMO_CONTRACT_HOOK
+        if (demo_contract_begin(s_node)) post_item(IT_EVAL_STEP);
+#endif
+        break;
+      case IT_EVAL_STEP:
+#if CONFIG_RELAY_DEMO_CONTRACT_HOOK
+        if (demo_contract_step(s_node)) post_item(IT_EVAL_STEP);   /* one contract per item so BLE items interleave */
+#endif
+        break;
       case IT_TEST: { uint8_t d[20] = { 0 }; ESP_LOGI(TAG, "DEBUG indicate test"); emit_cb(NULL, RELAY_CH_CONTROL, d, sizeof d); break; }
       case IT_DISCONNECT: relay_session_disconnect(&s_link.sess);                                 /* partial transfers stay in the log */
 #if CONFIG_RELAY_DEMO_CONTRACT_HOOK
-        demo_contract_evaluate_all(s_node);
+        post_item(IT_EVAL_BEGIN);
 #endif
         break;
       case IT_VALUE: {
@@ -127,7 +138,7 @@ static void relay_worker(void *arg) {
 #endif
         if (s_link.sess.state == RELAY_SS_CLOSED && s_conn != BLE_HS_CONN_HANDLE_NONE) ble_gap_terminate(s_conn, BLE_ERR_REM_USER_CONN_TERM);
 #if CONFIG_RELAY_DEMO_CONTRACT_HOOK
-        if (relay_session_idle(&s_link.sess) && s_link.sess.stored_count != s_seen_stored) { s_seen_stored = s_link.sess.stored_count; demo_contract_evaluate_all(s_node); }
+        if (relay_session_idle(&s_link.sess) && s_link.sess.stored_count != s_seen_stored) { s_seen_stored = s_link.sess.stored_count; post_item(IT_EVAL_BEGIN); }
 #endif
         break; }
     }
@@ -186,7 +197,10 @@ static int gap_event(struct ble_gap_event *ev, void *arg) {
 static void on_sync(void) {
   int rc = ble_hs_util_ensure_addr(0); if (rc) { ESP_LOGE(TAG, "ensure_addr %d", rc); return; }
   rc = ble_hs_id_infer_auto(0, &s_own_addr); if (rc) { ESP_LOGE(TAG, "infer_auto %d", rc); return; }
-  advertise(); { item_t t; memset(&t, 0, 4); t.type = IT_TICK; xQueueSend(s_q, &t, 0); }   /* publishes the first status snapshot */
+  advertise(); { item_t t; memset(&t, 0, 4); t.type = IT_TICK; xQueueSend(s_q, &t, 0); }
+#if CONFIG_RELAY_DEMO_CONTRACT_HOOK
+  post_item(IT_EVAL_BEGIN);                              /* verdicts for stored missions are available right after boot */
+#endif   /* publishes the first status snapshot */
   /* last step of automatic initialisation: node is READY, now become discoverable */
   ESP_LOGI(TAG, "advertising service 7e1a0001-6d4b-4c52-8f21-52454c415931");
 }

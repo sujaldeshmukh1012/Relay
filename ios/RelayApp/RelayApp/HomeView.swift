@@ -20,9 +20,9 @@ struct SessionStepper: View {
                         if i < stage { Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundColor(Theme.hero) }
                         else if i == stage { Circle().fill(Theme.hero).frame(width: 6, height: 6) }
                     }
-                    Text(names[i]).font(.system(size: 10, weight: i == stage ? .bold : .regular)).foregroundColor(i <= stage ? Theme.heroText : textColor)
+                    Text(names[i]).font(.system(size: 10, weight: i == stage ? .bold : .regular)).foregroundColor(i <= stage ? Theme.heroText : textColor).lineLimit(1).minimumScaleFactor(0.6)
                 }.frame(maxWidth: .infinity)
-                if i < names.count - 1 { Rectangle().fill(i < stage ? tone : tone.opacity(0.18)).frame(height: 2).frame(maxWidth: 14).padding(.top, 8) }
+                if i < names.count - 1 { Rectangle().fill(i < stage ? tone : tone.opacity(0.18)).frame(height: 2).frame(maxWidth: 8).padding(.top, 8) }
             }
         }
     }
@@ -47,7 +47,7 @@ struct HomeView: View {
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var strongest: RelayBLECentral.DiscoveredPeer? { model.peers.max { $0.rssi < $1.rssi } }
-    private var workspaceShort: String { String(model.infra.workspaceID.prefix(8)).uppercased() }
+    private var workspaceShort: String { String(model.infra.workspaceID.prefix(6)).uppercased() }
 
     var body: some View {
         Screen(title: "RELAY") {
@@ -66,7 +66,6 @@ struct HomeView: View {
         ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) {
             Pill(text: model.infra.workspaceTrusted ? "Workspace \(workspaceShort)" : "No workspace", icon: model.infra.workspaceTrusted ? "checkmark.shield.fill" : "shield.slash", tint: model.infra.workspaceTrusted ? Theme.supported : Theme.attention)
             Pill(text: model.infra.bluetooth == .poweredOn ? "Bluetooth on" : "Bluetooth off", icon: "dot.radiowaves.left.and.right", tint: model.infra.bluetooth == .poweredOn ? Theme.signal : Theme.danger)
-            Pill(text: "Works offline", icon: "wifi.slash", tint: Theme.info)
             Spacer(minLength: 0)
         } }
     }

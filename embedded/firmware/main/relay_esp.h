@@ -13,7 +13,8 @@ bool relay_gatt_connected(void);
 /* UART provisioning console + identity print */
 void relay_console_start(relay_node *n);
 /* demo hook + status */
-void demo_contract_evaluate_all(relay_node *n);
+bool demo_contract_begin(relay_node *n);   /* true if there is something to evaluate */
+bool demo_contract_step(relay_node *n);    /* evaluates one contract; true if more remain */
 /* ---- UI-facing status snapshot (display is optional; protocol never depends on it) ---- */
 #define RELAY_UI_MAX_CONTRACTS 8
 #define RELAY_UI_MAX_MEMBERS 6

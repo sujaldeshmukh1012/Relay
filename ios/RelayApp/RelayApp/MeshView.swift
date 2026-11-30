@@ -43,9 +43,9 @@ struct MeshView: View {
     // MARK: summary
     private func summary(_ v: [Vertex]) -> some View {
         HStack(spacing: 12) {
-            MetricTile(value: "\(v.filter { $0.state == .live }.count)", label: "linked now", icon: "link", tint: Theme.signal)
+            MetricTile(value: "\(v.filter { $0.state == .live }.count)", label: "linked", icon: "link", tint: Theme.signal)
             MetricTile(value: "\(v.filter { $0.state == .inRange }.count)", label: "in range", icon: "dot.radiowaves.left.and.right", tint: Theme.accent)
-            MetricTile(value: "\(v.count)", label: "known devices", icon: "point.3.connected.trianglepath.dotted", tint: Theme.info)
+            MetricTile(value: "\(v.count)", label: "known", icon: "point.3.connected.trianglepath.dotted", tint: Theme.info)
         }
     }
 
@@ -57,7 +57,7 @@ struct MeshView: View {
                 VStack(spacing: 0) {
                     GeometryReader { geo in
                         let c = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
-                        let shown = Array(v.prefix(8))
+                        let shown = Array(v.filter { $0.node.bleUUID != nil }.prefix(8))   // members never seen over Bluetooth stay in the list below, not on the graph
                         let r = min(geo.size.width, geo.size.height) / 2 - 52
                         let pts: [CGPoint] = shown.indices.map { i in
                             let a = -Double.pi / 2 + 2 * Double.pi * Double(i) / Double(max(shown.count, 1))
@@ -75,7 +75,7 @@ struct MeshView: View {
                                     Circle().stroke(Theme.signal, lineWidth: model.sessionState.isLive ? 3 : 1.5).frame(width: 72, height: 72)
                                     Image(systemName: "iphone").font(.system(size: 26)).foregroundColor(.white)
                                 }
-                                Text("This phone").font(.system(size: 11, weight: .semibold)).foregroundColor(Theme.textPrimary)
+                                Text("This phone").font(.system(size: 11, weight: .semibold)).foregroundColor(Theme.textPrimary).padding(.horizontal, 6).padding(.vertical, 1).background(Theme.surface)
                             }.position(c)
                             ForEach(Array(shown.enumerated()), id: \.element.id) { i, vx in
                                 Button { selected = vx.id } label: { nodeBadge(vx) }.buttonStyle(.plain).position(pts[i])
@@ -111,8 +111,10 @@ struct MeshView: View {
                 Circle().stroke(tint, lineWidth: vx.state == .live ? 3 : 1.6).frame(width: 52, height: 52)
                 Image(systemName: vx.node.bleUUID == nil ? "person.crop.circle" : "cpu").font(.system(size: 20)).foregroundColor(tint)
             }
-            Text(title(vx.node)).font(.system(size: 11, weight: .semibold)).foregroundColor(Theme.textPrimary).lineLimit(1).frame(width: 86)
-            Text(subtitle(vx)).font(.system(size: 10)).foregroundColor(Theme.textMuted).lineLimit(1)
+            VStack(spacing: 1) {
+                Text(title(vx.node)).font(.system(size: 11, weight: .semibold)).foregroundColor(Theme.textPrimary).lineLimit(1)
+                Text(subtitle(vx)).font(.system(size: 10)).foregroundColor(Theme.textMuted).lineLimit(1)
+            }.padding(.horizontal, 8).padding(.vertical, 3).background(Theme.surface).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
     }
     private func title(_ n: KnownNode) -> String { n.name ?? (n.bleUUID == nil ? "Member \(n.shortID)" : "Device \(n.shortID)") }
