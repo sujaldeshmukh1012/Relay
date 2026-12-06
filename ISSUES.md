@@ -60,3 +60,19 @@ IOS-014 | PROTOCOL_CONSTANTS §2/§7 (32 obligations, contract field 9, capsule 
 IOS-015 | spec/05 §6 (reduction verification) | evidence set used to recompute a reduction | A PROOF_REDUCTION lists only evidence used by that reduction, but nodes reduced earlier need earlier evidence to recompute descendants. | iOS recomputes with the reduction's evidence_ids united with the parent capsule's evidence_ids/coverage_ids. | ios-agent-01 | resolved-v1.0.1
 IOS-016 | spec/05 §4 ("invalid contract ... INVALID") vs spec/02 §5 | contract acceptance | Unclear whether a semantically invalid contract (missing source_rule, bad blocker id, NOT without closed-world rule) is stored or rejected on receipt. | iOS rejects at acceptance with INVALID_OBJECT, and Eval returns INVALID if it is ever given one. | ios-agent-01 | resolved-v1.0.1
 ESP-020 | spec/02-protocol (OBJECT_REQUEST ids sorted; transfer priority classes), spec/04-fabric (one concurrent transfer) | order in which a sender serves requested objects | The request is sorted by id but the order in which the sender serves the requested objects is unspecified, while the spec also defines transfer priority classes. The ESP32 receiver assumed request order and rejected a different first object with FLOW_CONTROL_VIOLATION (1304) against a real iPhone (physical BLE, 2026-11-30), which serves by priority class then id. | ESP32 now accepts any still-requested object as the next transfer while no bytes of the current one have arrived; mid-transfer switching stays a violation. Proposal: state this explicitly in spec/04 §3. | agent-03-embedded | resolved-locally-pending-spec
+
+## ANDROID-001 — merge_m2 adds an invalidation absent from input capsules
+
+References: core/spec/05-prosp.md §9 and §12.9; core/conformance/vectors/prosp-bytes.json objects merge_m2, capsule_p2, capsule_p3.
+
+The frozen merge_m2 cites P2/P3, whose invalidation lists are both empty, but declares a nonempty union_invalidation_ids. The specified Merge(A,B) is Eval over the exact input-set unions. Android therefore rejects this merge record with INVALID_REDUCTION (1501), while independently accepting/recomputing its resulting capsule as a new evaluation including the explicitly cited invalidation. No core bytes were changed.
+
+Proposed resolution: amend the fixture to cite an additional input capsule carrying invalidation_c, or explicitly amend the protocol to allow separately supplied new inputs in a merge. Until resolved this is a recorded vector/spec discrepancy, not an all-vectors-pass claim.
+
+## ANDROID-002 — network hop metadata is absent from the MIP-1 record
+
+References: core/spec/02-protocol.md §6; core/PROTOCOL_CONSTANTS.md §5 and §14.1.
+
+The protocol describes mutable hop metadata outside signed content and an eight-hop bound. The normative MIP-1 transfer record permits only object_id and COSE bytes; it prohibits a forwarding map. No control payload carries a previous hop count. Android therefore enforces an eight-successful-forward local scheduling bound (lowered by capsule field 13), without adding a wire field or claiming a measured end-to-end hop distance. A receiver cannot authenticate or reconstruct the number of earlier disconnected hops from these bytes.
+
+Proposed resolution: clarify whether the bound is a local forwarding budget, or define an explicit versioned transport metadata extension. The frozen wire format remains unchanged.

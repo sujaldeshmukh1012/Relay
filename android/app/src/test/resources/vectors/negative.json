@@ -1,0 +1,21 @@
+{
+  "id": "negative-requirements-001",
+  "cases": [
+    {"mutation":"non_shortest_integer","cbor_hex":"1817","expected_error":1207},
+    {"mutation":"indefinite_array","cbor_hex":"9f01ff","expected_error":1207},
+    {"mutation":"duplicate_map_key","cbor_hex":"a200010002","expected_error":1201},
+    {"mutation":"non_nfc_text","cbor_hex":"6365cc81","expected_error":1201},
+    {"mutation":"altered_object_id","expected_error":1201}, {"mutation":"altered_signed_payload","expected_error":1101},
+    {"mutation":"high_s_signature","raw_signature_hex":"ed0ca946839f2a80613e5a35992584e41d612afce1fb75471e8da576b9a255b8959984c1244ab4adf956d42be154ebf4342643e5a0ba28613e495799420120f6","expected_error":1101},
+    {"mutation":"off_curve_public_key","x_hex":"0000000000000000000000000000000000000000000000000000000000000001","y_hex":"0000000000000000000000000000000000000000000000000000000000000001","expected_error":1101},
+    {"mutation":"unknown_field_0_to_127","expected_error":1002},
+    {"mutation":"object_above_negotiated_limit","expected_error":1205},
+    {"mutation":"frame_crc32c_mismatch","expected_error":1303},
+    {"mutation":"frame_payload_hash_mismatch","expected_error":1303},
+    {"mutation":"overlap_with_different_bytes","expected_error":1303},
+    {"mutation":"send_with_zero_credit","expected_error":1304},
+    {"mutation":"reduction_without_dependencies","expected_error":1202},
+    {"mutation":"reduction_recompute_mismatch","expected_error":1501},
+    {"mutation":"merge_different_context","expected_error":1504}
+  ]
+}

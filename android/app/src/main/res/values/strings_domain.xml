@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">RELAY Witness</string>
+    <string name="appearance_system">System</string><string name="appearance_light">Light</string><string name="appearance_dark">Dark</string>
+    <string name="filter_all">All</string><string name="filter_needs_evidence">Needs evidence</string>
+    <string name="state_supported">Supported</string><string name="state_blocked">Blocked</string><string name="state_incomplete">Incomplete</string><string name="state_conflicted">Conflicted</string><string name="state_stale">Stale</string><string name="state_unsupported">Unsupported</string><string name="state_invalid">Invalid</string>
+    <string-array name="exercise_requirement_names"><item>Capacity</item><item>Drinking water</item><item>Generator</item><item>Alternative power</item></string-array>
+    <string-array name="exercise_requirement_descriptions"><item>At least 50 people</item><item>Water is available</item><item>Generator is operational</item><item>Alternative power is available</item></string-array>
+</resources>

@@ -1,0 +1,19 @@
+<resources>
+<string name="manage_workspaces">Workspaces</string>
+<string name="workspace_switch_explanation">Select a previously trusted workspace. Open screens reset; saved drafts and objects remain isolated in their own workspace. The nearby session disconnects before switching.</string>
+<string name="workspace_current">Current workspace</string>
+<string name="peer_details">Nearby device</string>
+<string name="peer_no_longer_listed">This device is no longer in the discovery list. Scan again.</string>
+<string name="peer_name">Advertised name</string>
+<string name="peer_address">Bluetooth address</string>
+<string name="peer_signal">Signal at last discovery</string>
+<string name="peer_signal_value">%1$s dBm · proximity estimate only</string>
+<string name="peer_identity">Identity</string>
+<string name="peer_unverified">Not authenticated by discovery</string>
+<string name="peer_trust_explanation">Advertising a compatible service does not establish trust. Connect to verify signed workspace credentials and negotiate capabilities before exchanging objects.</string>
+<string name="peer_connect">Connect and authenticate</string>
+<string name="peer_session">Current session</string>
+<string name="join_workspace">Join workspace</string>
+<string name="receipt_time_unavailable">Receipt time unavailable</string>
+<string name="no_signed_receipt">No signed receipt</string>
+</resources>
