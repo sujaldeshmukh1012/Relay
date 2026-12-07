@@ -1,12 +1,14 @@
 import SwiftUI
 import StationCore
 
+extension Notification.Name { static let openCompose = Notification.Name("relay.station.openCompose") }
+
 @main
 struct StationApp: App {
     @StateObject private var model = StationModel()
     @State private var sheet: Sheet?
 
-    enum Sheet: String, Identifiable { case enroll, connect; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case enroll, connect, compose; var id: String { rawValue } }
 
     var body: some Scene {
         Window("RELAY Station", id: "main") {
@@ -14,22 +16,26 @@ struct StationApp: App {
                 .environmentObject(model)
                 .frame(minWidth: 1100, minHeight: 700)
                 .onAppear { model.boot() }
+                .onReceive(NotificationCenter.default.publisher(for: .openCompose)) { _ in sheet = .compose }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in model.shutdown() }
                 .sheet(item: $sheet) { s in
                     switch s {
                     case .enroll: EnrollSheet().environmentObject(model)
                     case .connect: ConnectSheet().environmentObject(model)
+                    case .compose: ComposeSheet().environmentObject(model)
                     }
                 }
         }
         .commands {
             CommandMenu("Station") {
+                Button("Send Message or Alert…") { model.composeRecipient = nil; sheet = .compose }.keyboardShortcut("n")
                 Button("Enroll Device…") { sheet = .enroll }.keyboardShortcut("e")
                 Button("Connection Info…") { sheet = .connect }.keyboardShortcut("i")
                 Divider()
                 Button("Import Existing Authority…") { importAuthority() }
                 Button("Import Enrollments from Folder…") { importEnrollments() }
                 Divider()
+                Button("Export Messages (CSV)…") { model.export("messages") }
                 Button("Export Records (CSV)…") { model.export("records") }
                 Button("Export Telemetry (CSV)…") { model.export("telemetry") }
                 Button("Export Ingest Log (CSV)…") { model.export("log") }

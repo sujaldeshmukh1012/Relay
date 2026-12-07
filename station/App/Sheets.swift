@@ -62,3 +62,56 @@ struct ConnectSheet: View {
         switch model.tunnel { case .notInstalled: "cloudflared not installed (brew install cloudflared)"; case .failed(let w): w; case .starting: "starting"; default: "off" }
     }
 }
+
+struct ComposeSheet: View {
+    @EnvironmentObject var model: StationModel
+    @Environment(\.dismiss) var dismiss
+    @State private var kind: RL1.Kind = .alert
+    @State private var recipient = ""
+    @State private var text = ""
+    @State private var result = ""
+    @State private var failed = false
+
+    private var members: [NodeRow] { model.snapshot.nodes.filter { $0.trust == .member } }
+    private var remaining: Int { 800 - text.count }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Send from the station").font(.headline)
+            Text("Signed by the station as workspace authority, so devices show it as official. It is queued here: phones receive it on their next sync and pass it to beacons over Bluetooth. This screen cannot tell you it was delivered.")
+                .font(Style.monoSmall).foregroundStyle(.secondary)
+            Picker("Type", selection: $kind) {
+                Text("Alert (everyone, important)").tag(RL1.Kind.alert)
+                Text("Broadcast (everyone)").tag(RL1.Kind.broadcast)
+                Text("Direct (one device)").tag(RL1.Kind.direct)
+            }.pickerStyle(.segmented)
+            if kind == .direct {
+                Picker("To", selection: $recipient) {
+                    Text("Choose a device").tag("")
+                    ForEach(members) { n in Text("\(shortID(n.deviceID))  \(n.platform)  \(n.lastMessageMs == nil ? "" : "last msg " + age(n.lastMessageMs, now: model.now) + " ago")").tag(n.id) }
+                }
+            }
+            TextEditor(text: $text).font(Style.mono).frame(height: 110).border(Color.secondary.opacity(0.4))
+            HStack {
+                Text("\(remaining) characters left. Plain ASCII only; other characters become '?'.").font(Style.monoSmall).foregroundStyle(remaining < 0 ? Style.bad : .secondary)
+                Spacer()
+            }
+            if !result.isEmpty { Text(result).font(Style.monoSmall).foregroundStyle(failed ? Style.bad : Style.ok) }
+            HStack {
+                Spacer()
+                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Send") { send() }.keyboardShortcut(.defaultAction)
+                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || remaining < 0 || (kind == .direct && recipient.isEmpty))
+            }
+        }
+        .padding(16).frame(width: 600)
+        .onAppear { if let r = model.composeRecipient { recipient = r; kind = .direct } }
+    }
+
+    private func send() {
+        switch model.send(kind: kind, text: text, recipient: kind == .direct ? recipient : nil) {
+        case .success: failed = false; result = "Queued at the station. Devices get it on their next sync."; text = ""
+        case .failure(let e): failed = true; result = "\(e)"
+        }
+    }
+}

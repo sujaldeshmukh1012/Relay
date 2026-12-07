@@ -4,11 +4,12 @@ import StationCore
 import RelayKit
 
 struct Snapshot {
+    var messages: [MessageRow] = []
     var nodes: [NodeRow] = [], records: [RecordRow] = [], telemetry: [TelemetryRow] = [], log: [LogRow] = [], api: [ApiLogRow] = [], points: [MapPoint] = []
     var status = StationStatus()
 }
 
-enum Selection: Hashable { case node(String), record(Int64), telemetry(Int64), log(Int64), api(Int64) }
+enum Selection: Hashable { case node(String), message(Int64), record(Int64), telemetry(Int64), log(Int64), api(Int64) }
 
 @MainActor
 final class StationModel: ObservableObject {
@@ -20,6 +21,8 @@ final class StationModel: ObservableObject {
     @Published var fatal: String?
     @Published var now = Date()
     @Published var lanAddresses: [String] = []
+    /// Device id (hex) the Send window should address as a direct message when opened from a node.
+    var composeRecipient: String?
 
     private(set) var engine: StationEngine?
     private var server: HTTPServer?
@@ -73,7 +76,7 @@ final class StationModel: ObservableObject {
     func refresh() {
         guard let e = engine else { return }
         work.async { [weak self] in
-            let s = Snapshot(nodes: e.nodes(), records: e.records(limit: 2000), telemetry: e.telemetry(limit: 2000), log: e.ingestLog(limit: 2000), api: e.apiLog(limit: 2000),
+            let s = Snapshot(messages: e.messages(limit: 2000), nodes: e.nodes(), records: e.records(limit: 2000), telemetry: e.telemetry(limit: 2000), log: e.ingestLog(limit: 2000), api: e.apiLog(limit: 2000),
                              points: e.mapPoints(), status: e.status())
             DispatchQueue.main.async { self?.snapshot = s }
         }
@@ -93,6 +96,11 @@ final class StationModel: ObservableObject {
 
     func revoke(_ id: String) -> String? {
         do { try engine?.revoke(deviceHex: id); return nil } catch { return "\(error)" }
+    }
+
+    func send(kind: RL1.Kind, text: String, recipient: String?) -> Result<Void, Error> {
+        guard let e = engine else { return .failure(NSError(domain: "station", code: 1)) }
+        return Result { try e.send(kind: kind, text: text, recipient: recipient.flatMap { Data(hexString: $0) }); refresh() }
     }
 
     func export(_ table: String) {

@@ -11,6 +11,7 @@ struct InspectorPane: View {
                 Text("INSPECTOR").font(Style.heading).foregroundStyle(.secondary)
                 switch model.selection {
                 case .node(let id)?: if let n = model.snapshot.nodes.first(where: { $0.id == id }) { node(n) } else { empty }
+                case .message(let seq)?: if let m = model.snapshot.messages.first(where: { $0.seq == seq }) { message(m) } else { empty }
                 case .record(let seq)?: if let r = model.snapshot.records.first(where: { $0.seq == seq }) { record(r) } else { empty }
                 case .telemetry(let seq)?: if let t = model.snapshot.telemetry.first(where: { $0.seq == seq }) { telemetry(t) } else { empty }
                 case .log(let seq)?: if let l = model.snapshot.log.first(where: { $0.seq == seq }) { logRow(l) } else { empty }
@@ -39,6 +40,39 @@ struct InspectorPane: View {
         return String(data: p, encoding: .utf8) ?? raw
     }
 
+    private func message(_ m: MessageRow) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            KV("kind", m.kind); KV("from", m.originHex); KV("to", m.audience.map { $0.map { $0.hexString }.joined(separator: " ") } ?? "everyone")
+            KV("received", fmtTime(m.receivedMs)); KV("sender clock", m.senderEpoch.map { $0 == 0 ? "none (device has no clock)" : fmtTime(Int64($0) * 1000) } ?? "")
+            KV("via", m.via); KV("object id", m.objectID.hexString)
+            KV("latitude", fmtCoord(m.lat)); KV("longitude", fmtCoord(m.lon))
+            block("message", m.text)
+            HStack {
+                Button("Reply to sender…") { model.composeRecipient = m.originHex; openCompose() }.controlSize(.small)
+                Button("Select sender") { model.selection = .node(m.originHex) }.controlSize(.small)
+            }
+        }
+    }
+
+    /// Latest messages from one device, newest first.
+    private func recentMessages(_ n: NodeRow) -> some View {
+        let rows = model.snapshot.messages.filter { $0.origin == n.deviceID }.prefix(8)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("LATEST MESSAGES FROM THIS DEVICE").font(Style.heading).foregroundStyle(.secondary)
+            if rows.isEmpty { Text("none received").font(Style.monoSmall).foregroundStyle(.secondary) }
+            ForEach(Array(rows)) { m in
+                Button { model.selection = .message(m.seq) } label: {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(age(m.receivedMs, now: model.now)) ago · \(m.kind)\(m.audience == nil ? "" : " (restricted)")").font(Style.monoSmall).foregroundStyle(m.kind == "alert" ? Style.bad : .secondary)
+                        Text(m.text.replacingOccurrences(of: "\n", with: " ")).font(Style.mono).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                    }.padding(5).background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 3))
+                }.buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func openCompose() { NotificationCenter.default.post(name: .openCompose, object: nil) }
+
     private func node(_ n: NodeRow) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             KV("device id", n.id); KV("trust", n.trust.rawValue); KV("roles", String(format: "0x%02x", n.roles)); KV("platform", n.platform)
@@ -50,9 +84,12 @@ struct InspectorPane: View {
             if n.lat == nil { Text("No position: this node has not reported a fix.").font(Style.monoSmall).foregroundStyle(.secondary) }
             HStack {
                 Button("Copy device id") { model.copy(n.id) }.controlSize(.small)
+                Button("Message this device…") { model.composeRecipient = n.id; openCompose() }.controlSize(.small)
                 if n.trust == .member { Button("Revoke…") { confirmRevoke(n) }.controlSize(.small) }
             }
             if let revokeError { Text(revokeError).font(Style.monoSmall).foregroundStyle(Style.bad) }
+            Divider()
+            recentMessages(n)
             if let t = model.snapshot.telemetry.first(where: { $0.device == n.deviceID }) { block("latest report (raw JSON, as received)", pretty(t.raw)) }
         }
     }

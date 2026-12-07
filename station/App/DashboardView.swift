@@ -7,7 +7,7 @@ struct DashboardView: View {
     @State private var tab: Tab = .nodes
     @State private var filter = ""
 
-    enum Tab: String, CaseIterable, Identifiable { case nodes = "Nodes", records = "Records", telemetry = "Telemetry", log = "Ingest log", api = "API log"; var id: String { rawValue } }
+    enum Tab: String, CaseIterable, Identifiable { case nodes = "Nodes", messages = "Messages", records = "Records", telemetry = "Telemetry", log = "Ingest log", api = "API log"; var id: String { rawValue } }
 
     var body: some View {
         if let f = model.fatal {
@@ -37,10 +37,10 @@ struct DashboardView: View {
         }
     }
 
-    private var exportTable: String? { switch tab { case .records: "records"; case .telemetry: "telemetry"; case .log: "log"; default: nil } }
+    private var exportTable: String? { switch tab { case .messages: "messages"; case .records: "records"; case .telemetry: "telemetry"; case .log: "log"; default: nil } }
     private var rowCount: Int {
         let s = model.snapshot
-        switch tab { case .nodes: return s.nodes.count; case .records: return s.records.count; case .telemetry: return s.telemetry.count; case .log: return s.log.count; case .api: return s.api.count }
+        switch tab { case .nodes: return s.nodes.count; case .messages: return s.messages.count; case .records: return s.records.count; case .telemetry: return s.telemetry.count; case .log: return s.log.count; case .api: return s.api.count }
     }
 }
 
@@ -63,6 +63,7 @@ struct HeaderBar: View {
             item("nodes", "\(s.nodes) (\(located) located)")
             item("records", "\(s.records)"); item("telemetry", "\(s.telemetry)"); item("rejected", "\(s.rejected)")
             item("utc", String(isoUTC(Int64(model.now.timeIntervalSince1970 * 1000)).dropFirst(11).prefix(8)))
+            Button("Send…") { model.composeRecipient = nil; sheet = .compose }.controlSize(.small).keyboardShortcut("n")
             Button("Connect…") { sheet = .connect }.controlSize(.small)
             Button("Enroll…") { sheet = .enroll }.controlSize(.small)
         }.padding(.horizontal, 12).padding(.vertical, 7)

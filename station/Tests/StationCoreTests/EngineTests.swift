@@ -260,3 +260,76 @@ final class TextLocationTests: XCTestCase {
         XCTAssertEqual(pts.count, 1); XCTAssertEqual(pts[0].lat, 37.77490)
     }
 }
+
+final class MessagingTests: XCTestCase {
+    var dir: URL!
+    var engine: StationEngine!
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent("station-msg-\(UUID().uuidString)")
+        engine = try StationEngine.open(dir: dir)
+    }
+    override func tearDown() { try? FileManager.default.removeItem(at: dir) }
+
+    struct Dev { let id: DeviceIdentity; let node: RelayNode }
+    func enrolled(roles: UInt32) throws -> Dev {
+        let id = DeviceIdentity.generate()
+        let blob = try ProvisioningBlob(encoded: Data(hexString: try engine.enroll(coseKeyHex: id.coseKey.encoded.hexString, roles: roles))!)
+        let cose = try COSE.parse(blob.credentialCOSE)
+        let node = RelayNode(identity: id, store: try ObjectStore(path: dir.appendingPathComponent("c-\(UUID().uuidString).db").path))
+        try node.provision(workspaceID: blob.workspaceID, authorityKeys: [blob.authorityKey], credentialRecord: SignedObject.record(objectID: Hash.sha256(cose.payload), cose: cose.encoded), currentEpoch: blob.workspaceEpoch)
+        return Dev(id: id, node: node)
+    }
+    func pulled(_ d: Dev) -> Set<Data> { Set(engine.feed(after: 0, limit: 500, for: d.id.deviceID).items.map(\.objectID)) }
+
+    func testStationSendsOfficialAlertAndBroadcastToEveryone() throws {
+        let a = try enrolled(roles: 0x13), b = try enrolled(roles: 0x13)
+        let alert = try engine.send(kind: .alert, text: "Evacuate zone 3")
+        let bc = try engine.send(kind: .broadcast, text: "Water at north gate")
+        XCTAssertTrue(pulled(a).isSuperset(of: [alert, bc])); XCTAssertTrue(pulled(b).isSuperset(of: [alert, bc]))
+        // The phone can verify it and sees it as official: signed by the authority.
+        let rec = engine.rawRecord(objectID: alert)!
+        let got = try a.node.accept(record: rec, source: .imported)
+        guard case .stored = got else { return XCTFail("phone must accept the station's alert") }
+        let m = engine.messages().first { $0.objectID == alert }!
+        XCTAssertEqual(m.kind, "alert"); XCTAssertEqual(m.text, "Evacuate zone 3"); XCTAssertEqual(m.origin, engine.stationID); XCTAssertNil(m.audience)
+    }
+
+    func testDirectMessageIsRestrictedToItsRecipient() throws {
+        let a = try enrolled(roles: 0x13), b = try enrolled(roles: 0x13), admin = try enrolled(roles: 0x1B)
+        let d = try engine.send(kind: .direct, text: "Go to shelter 2", recipient: a.id.deviceID)
+        XCTAssertTrue(pulled(a).contains(d))
+        XCTAssertFalse(pulled(b).contains(d), "another member must not receive a message addressed to someone else")
+        XCTAssertTrue(pulled(admin).contains(d), "approver/admin devices may see everything")
+        XCTAssertEqual(engine.messages().first { $0.objectID == d }?.audience, [a.id.deviceID])
+        // survives restart (audience persisted, not re-derived from memory)
+        let reopened = try StationEngine.open(dir: dir)
+        XCTAssertFalse(reopened.feed(after: 0, limit: 500, for: b.id.deviceID).items.contains { $0.objectID == d })
+    }
+
+    func testMembersCannotReadOtherMembersHelpRequests() throws {
+        let a = try enrolled(roles: 0x13), b = try enrolled(roles: 0x13)
+        let help = try a.node.createMessage("RL1|H|1700000000|need=medical;people=1;note=help", audience: [engine.stationID]).transferRecord
+        engine.ingest(records: [help], via: "http", remote: "test")
+        let id = try SignedObject.parse(transferRecord: help, keyResolver: a.node.keyResolver).objectID
+        XCTAssertFalse(pulled(b).contains(id), "a help request addressed to admins must not leak to other members")
+        XCTAssertTrue(pulled(a).contains(id), "the sender keeps its own record")
+        XCTAssertTrue(engine.feed(after: 0, limit: 500).items.contains { $0.objectID == id }, "the station itself sees everything")
+    }
+
+    func testLatestMessagePerDeviceAndMessageList() throws {
+        let a = try enrolled(roles: 0x13), b = try enrolled(roles: 0x13)
+        engine.ingest(records: [try a.node.createMessage("RL1|B|1|first").transferRecord, try a.node.createMessage("RL1|A|2|second").transferRecord, try b.node.createMessage("RL1|B|3|other").transferRecord], via: "http", remote: "t")
+        let nodes = engine.nodes()
+        XCTAssertEqual(nodes.first { $0.deviceID == a.id.deviceID }?.lastMessage, "second")
+        XCTAssertEqual(nodes.first { $0.deviceID == b.id.deviceID }?.lastMessage, "other")
+        XCTAssertEqual(engine.messages(from: a.id.deviceID).map(\.text), ["second", "first"], "newest first, only that device")
+    }
+
+    func testSendValidation() throws {
+        XCTAssertThrowsError(try engine.send(kind: .alert, text: "   "))
+        XCTAssertThrowsError(try engine.send(kind: .alert, text: String(repeating: "a", count: 801)))
+        XCTAssertThrowsError(try engine.send(kind: .direct, text: "hi"))
+        let id = try engine.send(kind: .broadcast, text: "caf\u{e9} \u{2014} ok")
+        XCTAssertEqual(engine.messages().first { $0.objectID == id }?.text, "caf? ? ok", "non-ASCII is replaced, never sent as-is")
+    }
+}

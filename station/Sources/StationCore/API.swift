@@ -36,7 +36,7 @@ public final class StationAPI: @unchecked Sendable {
         case ("GET", "/v1/records"):
             let after = Int64(req.query["after"] ?? "0") ?? 0
             let limit = min(max(Int(req.query["limit"] ?? "100") ?? 100, 1), 200)
-            let f = engine.feed(after: after, limit: limit)
+            let f = engine.feed(after: after, limit: limit, for: dev)
             return done(200, ["records": f.items.map { ["seq": $0.seq, "objectId": $0.objectID.hexString, "record": $0.record.hexString] as [String: Any] },
                               "next": f.items.last?.seq ?? after, "more": f.more], device: dev, detail: "after \(after)")
         case ("POST", "/v1/telemetry"):

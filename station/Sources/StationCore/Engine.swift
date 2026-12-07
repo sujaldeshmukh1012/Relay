@@ -17,6 +17,15 @@ public struct RecordRow: Identifiable, Sendable {
     public var originHex: String { origin.hexString }
 }
 
+public struct MessageRow: Identifiable, Sendable {
+    public var id: Int64 { seq }
+    public let seq: Int64, objectID: Data, origin: Data, receivedMs: Int64, senderEpoch: Int?
+    public let kind: String, text: String, lat: Double?, lon: Double?, via: String
+    /// nil = addressed to everyone; otherwise the device ids it is restricted to.
+    public let audience: [Data]?
+    public var originHex: String { origin.hexString }
+}
+
 public struct TelemetryRow: Identifiable, Sendable {
     public var id: Int64 { seq }
     public let seq: Int64, device: Data, receivedMs: Int64, reportedMs: Int64
@@ -49,6 +58,7 @@ public struct NodeRow: Identifiable, Sendable {
     public let lastSeenMs: Int64?, lastSource: String
     public let lat: Double?, lon: Double?, acc: Double?, fixMs: Int64?, battery: Int?
     public let records: Int, telemetryReports: Int
+    public let lastMessage: String, lastMessageMs: Int64?
     // Sort keys (tables need Comparable, non-optional values; missing data sorts first/lowest).
     public var trustName: String { trust.rawValue }
     public var seenSort: Int64 { lastSeenMs ?? 0 }
@@ -56,6 +66,7 @@ public struct NodeRow: Identifiable, Sendable {
     public var lonSort: Double { lon ?? -999 }
     public var accSort: Double { acc ?? -1 }
     public var batterySort: Int { battery ?? -1 }
+    public var messageSort: String { lastMessage }
 }
 
 public struct MapPoint: Identifiable, Sendable {
@@ -73,6 +84,20 @@ public struct StationStatus: Sendable {
 }
 
 // MARK: - Engine
+
+/// Schema v2 adds `feed.audience` ('*' = everyone, else comma-separated device ids). Older rows are re-derived from the stored records.
+private func migrate(_ db: Database, node: RelayNode) throws {
+    let v = (try db.query("PRAGMA user_version")).first?[0].int ?? 0
+    guard v < 2 else { return }
+    let cols = (try db.query("PRAGMA table_info(feed)")).compactMap { $0[1].text }
+    if !cols.contains("audience") { try db.exec("ALTER TABLE feed ADD COLUMN audience TEXT NOT NULL DEFAULT '*'") }
+    for r in try db.query("SELECT seq, object_id FROM feed") {
+        guard let seq = r[0].int, let id = r[1].blob, let rec = node.store.record(for: id),
+              let obj = try? SignedObject.parse(transferRecord: rec, keyResolver: node.keyResolver), let aud = obj.envelope.audience else { continue }
+        try db.exec("UPDATE feed SET audience=? WHERE seq=?", [.text(aud.map { $0.hexString }.joined(separator: ",")), .int(seq)])
+    }
+    try db.exec("PRAGMA user_version=2")
+}
 
 private let schemaStatements = [
     "CREATE TABLE IF NOT EXISTS feed(seq INTEGER PRIMARY KEY AUTOINCREMENT, object_id BLOB UNIQUE NOT NULL, type INT NOT NULL, origin BLOB NOT NULL, ws BLOB NOT NULL, sequence INT NOT NULL, size INT NOT NULL, received_ms INT NOT NULL, via TEXT NOT NULL, remote TEXT NOT NULL, summary TEXT NOT NULL, lat REAL, lon REAL, acc REAL)",
@@ -130,6 +155,7 @@ public final class StationEngine: @unchecked Sendable {
         }
         let db = try Database(path: dir.appendingPathComponent("station.db").path)
         for ddl in schemaStatements { try db.exec(ddl) }
+        try migrate(db, node: node)
         let engine = StationEngine(dir: dir, node: node, authority: authority, workspaceID: workspace, db: db)
         engine.backfillLocations()
         return engine
@@ -192,9 +218,10 @@ public final class StationEngine: @unchecked Sendable {
             if let u = try? WorkspaceUpdatePayload(payload: obj.payload) { summary = "\(u.updateType) subject \(u.subjectID.hexString.prefix(8)) roles 0x\(String(u.roles, radix: 16))" }
         default: break
         }
-        _ = try? db.exec("INSERT OR IGNORE INTO feed(object_id,type,origin,ws,sequence,size,received_ms,via,remote,summary,lat,lon,acc) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        _ = try? db.exec("INSERT OR IGNORE INTO feed(object_id,type,origin,ws,sequence,size,received_ms,via,remote,summary,lat,lon,acc,audience) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                          [.blob(id), .int(Int64(type)), .blob(obj.origin), .blob(obj.envelope.workspaceID), .int(Int64(obj.envelope.sequence)), .int(Int64(rec.count)),
-                          .int(now), .text(via), .text(remote), .text(summary), lat.map { .double($0) } ?? .null, lon.map { .double($0) } ?? .null, acc.map { .double($0) } ?? .null])
+                          .int(now), .text(via), .text(remote), .text(summary), lat.map { .double($0) } ?? .null, lon.map { .double($0) } ?? .null, acc.map { .double($0) } ?? .null,
+                          .text(obj.envelope.audience.map { $0.map { $0.hexString }.joined(separator: ",") } ?? "*")])
     }
 
     private func log(_ at: Int64, _ via: String, _ remote: String, _ id: Data?, _ result: String, _ code: Int?, _ detail: String, _ bytes: Int) {
@@ -273,6 +300,38 @@ public final class StationEngine: @unchecked Sendable {
             onChange?()
             return blob.encoded.hexString
         }
+    }
+
+    // MARK: sending from the station
+
+    public enum SendError: Error, CustomStringConvertible {
+        case empty, tooLong, recipientNeeded
+        public var description: String { switch self { case .empty: return "Write a message first."; case .tooLong: return "Message is longer than 800 characters."; case .recipientNeeded: return "Choose a device for a direct message." } }
+    }
+
+    /// Plain ASCII only (the protocol's message body); anything else becomes '?', exactly like the phone app.
+    public static func asciiBody(_ text: String) -> String {
+        String(text.unicodeScalars.map { ($0.value >= 0x20 && $0.value <= 0x7e) || $0.value == 0x0a ? Character($0) : "?" })
+    }
+
+    /// Signs and stores a message as the workspace authority (official: the authority holds the approver role) and queues it for devices.
+    /// `.direct` is restricted to `recipient`; alerts and broadcasts go to everyone. Devices receive it on their next sync with the station;
+    /// this does NOT claim delivery. Returns the object id.
+    @discardableResult
+    public func send(kind: RL1.Kind, text: String, recipient: Data? = nil) throws -> Data {
+        let clean = Self.asciiBody(text).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { throw SendError.empty }
+        guard clean.count <= 800 else { throw SendError.tooLong }
+        if kind == .direct && recipient == nil { throw SendError.recipientNeeded }
+        let body = "RL1|\(kind.rawValue)|\(Int(nowMs() / 1000))|\(clean)"
+        let obj = try queue.sync { () -> SignedObject in
+            let o = try node.createMessage(body, audience: kind == .direct ? recipient.map { [$0] } : nil)
+            record(id: o.objectID, type: MessageType.message.rawValue, rec: o.transferRecord, via: "local", remote: "station", now: nowMs())
+            log(nowMs(), "local", "station", o.objectID, "stored", nil, "sent \(kind)", o.transferRecord.count)
+            return o
+        }
+        onChange?()
+        return obj.objectID
     }
 
     /// Authority-signed REVOKE at the next policy epoch. The device is rejected by the station from the next request on.

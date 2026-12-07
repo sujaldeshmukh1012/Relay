@@ -53,7 +53,7 @@ Body: `{"records":["<transfer record hex>", ...]}` (at most 64). A transfer reco
 {"records":[{"seq":13,"objectId":"<hex>","record":"<transfer record hex>"}],"next":13,"more":false}
 ```
 
-Records in the order the station accepted them. Pass `next` as the next `after`.
+Records in the order the station accepted them. Pass `next` as the next `after`. **Audience filtering:** a device receives broadcasts, records addressed to it and its own records; devices holding the authority or contract-approver role receive everything. Other members' help requests and direct messages are never returned to them.
 
 ### `POST /v1/telemetry`
 

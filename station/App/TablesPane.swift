@@ -6,6 +6,7 @@ struct TablesPane: View {
     let tab: DashboardView.Tab
     let filter: String
     @State private var nodeSort = [KeyPathComparator(\NodeRow.seenSort, order: .reverse)]
+    @State private var messageSort = [KeyPathComparator(\MessageRow.seq, order: .reverse)]
     @State private var recordSort = [KeyPathComparator(\RecordRow.seq, order: .reverse)]
     @State private var telemetrySort = [KeyPathComparator(\TelemetryRow.seq, order: .reverse)]
     @State private var logSort = [KeyPathComparator(\LogRow.seq, order: .reverse)]
@@ -16,6 +17,7 @@ struct TablesPane: View {
     var body: some View {
         switch tab {
         case .nodes: nodes
+        case .messages: messages
         case .records: records
         case .telemetry: telemetry
         case .log: log
@@ -35,11 +37,24 @@ struct TablesPane: View {
             TableColumn("Platform", sortUsing: KeyPathComparator(\NodeRow.platform)) { Text($0.platform).font(Style.mono) }.width(min: 80, ideal: 110)
             TableColumn("Seen", sortUsing: KeyPathComparator(\NodeRow.seenSort)) { Text(age($0.lastSeenMs, now: model.now)).font(Style.mono) }.width(min: 40, ideal: 50)
             TableColumn("Via", sortUsing: KeyPathComparator(\NodeRow.lastSource)) { Text($0.lastSource).font(Style.mono) }.width(min: 60, ideal: 80)
-            TableColumn("Lat", sortUsing: KeyPathComparator(\NodeRow.latSort)) { Text(fmtCoord($0.lat)).font(Style.mono) }.width(min: 80, ideal: 100)
-            TableColumn("Lon", sortUsing: KeyPathComparator(\NodeRow.lonSort)) { Text(fmtCoord($0.lon)).font(Style.mono) }.width(min: 80, ideal: 100)
+            TableColumn("Position", sortUsing: KeyPathComparator(\NodeRow.latSort)) { n in Text(n.lat.map { String(format: "%.5f, %.5f", $0, n.lon ?? 0) } ?? "").font(Style.mono) }.width(min: 130, ideal: 150)
             TableColumn("±m", sortUsing: KeyPathComparator(\NodeRow.accSort)) { Text($0.acc.map { String(format: "%.0f", $0) } ?? "").font(Style.mono) }.width(min: 36, ideal: 44)
             TableColumn("Bat", sortUsing: KeyPathComparator(\NodeRow.batterySort)) { Text($0.battery.map { "\($0)%" } ?? "").font(Style.mono) }.width(min: 36, ideal: 44)
             TableColumn("Rec/Rpt", sortUsing: KeyPathComparator(\NodeRow.records)) { Text("\($0.records)/\($0.telemetryReports)").font(Style.mono) }.width(min: 56, ideal: 70)
+            TableColumn("Latest message", sortUsing: KeyPathComparator(\NodeRow.messageSort)) { n in Text(n.lastMessageMs.map { "\(age($0, now: model.now)) · \(n.lastMessage)" } ?? "").font(Style.mono).lineLimit(1) }
+        }
+    }
+
+    private var messages: some View {
+        let platform = Dictionary(uniqueKeysWithValues: model.snapshot.nodes.map { ($0.deviceID, $0.platform) })
+        let rows = model.snapshot.messages.filter { match($0.originHex, $0.kind, $0.text, platform[$0.origin] ?? "") }.sorted(using: messageSort)
+        return Table(rows, selection: bind({ .message($0) }, { if case .message(let v) = $0 { v } else { nil } }), sortOrder: $messageSort) {
+            TableColumn("Received (UTC)", sortUsing: KeyPathComparator(\MessageRow.receivedMs)) { Text(fmtTime($0.receivedMs)).font(Style.mono) }.width(min: 150, ideal: 180)
+            TableColumn("From", sortUsing: KeyPathComparator(\MessageRow.originHex)) { m in Text("\(shortID(m.origin)) \(platform[m.origin] ?? "")").font(Style.mono) }.width(min: 110, ideal: 150)
+            TableColumn("Kind", sortUsing: KeyPathComparator(\MessageRow.kind)) { Text($0.kind).font(Style.mono).foregroundStyle($0.kind == "alert" ? Style.bad : .primary) }.width(min: 60, ideal: 70)
+            TableColumn("To") { m in Text(m.audience.map { $0.map(shortID).joined(separator: " ") } ?? "everyone").font(Style.mono) }.width(min: 70, ideal: 100)
+            TableColumn("Position") { m in Text(m.lat.flatMap { la in m.lon.map { String(format: "%.5f, %.5f", la, $0) } } ?? "").font(Style.mono) }.width(min: 130, ideal: 150)
+            TableColumn("Message", sortUsing: KeyPathComparator(\MessageRow.text)) { Text($0.text.replacingOccurrences(of: "\n", with: " ")).font(Style.mono).lineLimit(1) }
         }
     }
 
