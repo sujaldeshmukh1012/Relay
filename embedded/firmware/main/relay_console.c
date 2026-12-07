@@ -80,6 +80,10 @@ static void touch_status(void) {
   bool present = relay_display_touch_status(&reads, &errors, &x, &y);
   printf("relay-touch %s reads=%u errors=%u last=%d,%d\n", present ? "OK" : "ERR", (unsigned)reads, (unsigned)errors, x, y);
 }
+static void send_cmd(const char *a);
+static void alarm_cmd(const char *a);
+static void wifi_cmd(const char *a);
+static void status_cmd(void);
 static void console_task(void *a) {
   /* The default UART stdin path polls the 128-byte hardware FIFO and drops long lines (the provision blob is ~1 KB), so use the driver with a real RX buffer. */
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
@@ -105,10 +109,52 @@ static void console_task(void *a) {
         else if (!strcmp(line, "relay-audio-status")) audio_status();
         else if (!strcmp(line, "relay-battery")) battery_status();
         else if (!strcmp(line, "relay-touch")) touch_status();
+        else if (!strncmp(line, "relay-send", 10)) send_cmd(line + 10);
+        else if (!strcmp(line, "relay-status")) status_cmd();
+        else if (!strncmp(line, "relay-alarm", 11)) alarm_cmd(line + 11);
+        else if (!strcmp(line, "relay-wifi-status")) relay_wifi_print_status();
+        else if (!strncmp(line, "relay-wifi ", 11)) wifi_cmd(line + 11);
+        else if (!strncmp(line, "relay-station ", 14)) printf("relay-station %s\n", relay_wifi_set_station(line + 14) ? "OK" : "ERR use http://host:port");
       }
       n = 0;
     } else if (n < sizeof line - 1) line[n++] = (char)c;
     else n = 0;   /* overlong line: discard */
   }
+}
+/* relay-send alert | relay-send help | relay-send text <message>: queue a message from this board (same path as the touch buttons). */
+static void send_cmd(const char *a) {
+  while (*a == ' ') a++;
+  if (!strcmp(a, "alert")) { relay_gatt_post_send(1); printf("relay-send QUEUED alert\n"); }
+  else if (!strcmp(a, "help")) { relay_gatt_post_send(2); printf("relay-send QUEUED help\n"); }
+  else if (!strncmp(a, "text ", 5)) { printf("relay-send %s text\n", relay_gatt_post_text(a + 5) ? "QUEUED" : "ERR queue-full"); }
+  else printf("relay-send ERR usage: relay-send alert|help|text <message>\n");
+}
+/* relay-wifi off | relay-wifi <ssid> [password] | relay-wifi "<ssid with spaces>" [password] */
+static void wifi_cmd(const char *a) {
+  while (*a == ' ') a++;
+  if (!strcmp(a, "off")) { relay_wifi_set(NULL, NULL); printf("relay-wifi OFF\n"); return; }
+  char ssid[40] = { 0 }; const char *rest;
+  if (*a == '"') { const char *e = strchr(a + 1, '"'); if (!e || e - a - 1 >= (int)sizeof ssid) { printf("relay-wifi ERR bad ssid\n"); return; } memcpy(ssid, a + 1, (size_t)(e - a - 1)); rest = e + 1; }
+  else { const char *e = strchr(a, ' '); size_t n = e ? (size_t)(e - a) : strlen(a); if (n >= sizeof ssid) { printf("relay-wifi ERR ssid too long\n"); return; } memcpy(ssid, a, n); rest = a + n; }
+  while (*rest == ' ') rest++;
+  printf("relay-wifi %s\n", relay_wifi_set(ssid, rest) ? "SET (connecting; see relay-wifi-status)" : "ERR");
+}
+/* relay-alarm [seconds] | relay-alarm stop */
+static void alarm_cmd(const char *a) {
+  while (*a == ' ') a++;
+  if (!strcmp(a, "stop")) { relay_alarm_stop(); printf("relay-alarm STOPPED\n"); return; }
+  if (!relay_audio_ready() && !relay_audio_init()) { printf("relay-alarm ERR audio-unavailable\n"); return; }
+  unsigned secs = a[0] ? (unsigned)atoi(a) : 5;
+  printf("relay-alarm %s %us\n", relay_alarm_start(secs) ? "ON" : "ERR busy-or-mic", secs);
+}
+/* relay-status: what the board holds and what it has sent (state = store state of each sent object). */
+static void status_cmd(void) {
+  relay_status_t *st = heap_caps_malloc(sizeof *st, MALLOC_CAP_SPIRAM);   /* ~KB-sized: keep it off the small console stack and out of internal RAM */
+  if (!st) { printf("relay-status ERR no-memory\n"); return; }
+  relay_status_get(st);
+  printf("relay-status objects=%u session=%u connected=%u advertising=%u provisioned=%u msgs=%u alerts=%u sent=%u\n", (unsigned)st->objects, (unsigned)st->session_state,
+         st->connected ? 1U : 0U, st->advertising ? 1U : 0U, st->provisioned ? 1U : 0U, (unsigned)st->n_msg, (unsigned)st->n_alert, (unsigned)st->n_sent);
+  for (int i = 0; i < st->n_sent; i++) printf("relay-status sent[%d] kind=%c state=%u text=%.60s\n", i, st->sent[i].kind, (unsigned)st->sent[i].state, st->sent[i].text);
+  free(st);
 }
 void relay_console_start(relay_node *n) { s_n = n; xTaskCreate(console_task, "relay_console", 8192, NULL, 3, NULL); (void)TAG; }

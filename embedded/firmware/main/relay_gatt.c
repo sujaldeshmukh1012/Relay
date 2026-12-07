@@ -18,6 +18,7 @@
 #include "esp_heap_caps.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "esp_attr.h"
 #include <string.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -41,7 +42,7 @@ static uint32_t s_adv_window = UINT32_MAX; static uint32_t s_seen_stored;
 static void post_item(int type) { item_t t; memset(&t, 0, 4); t.type = (uint8_t)type; if (s_q) xQueueSend(s_q, &t, 0); }
 /* Sign and store a message authored by this board (RELAY Lite format "RL1|kind|epoch|text"; the board has no clock so epoch is 0). */
 static void send_message(int kind, const char *custom) {
-  static uint8_t rec[RELAY_MAX_OBJECT_RECORD]; uint8_t pay[320], oid[32], aud[8][32]; size_t rn = 0, na = 0; char text[200], id[9];
+  static EXT_RAM_BSS_ATTR uint8_t rec[RELAY_MAX_OBJECT_RECORD]; uint8_t pay[320], oid[32], aud[8][32]; size_t rn = 0, na = 0; char text[200], id[9];
   for (int i = 0; i < 4; i++) sprintf(id + 2 * i, "%02X", s_node->id.id[i]);
   if (kind == 1) snprintf(text, sizeof text, "RL1|A|0|Alert from beacon %s: please check on people near it.", id);
   else {
@@ -129,21 +130,43 @@ static void publish_status(void) {
 static void read_rssi(void) {
   int8_t r = 0; s_rssi_ok = (s_conn != BLE_HS_CONN_HANDLE_NONE && ble_gap_conn_rssi(s_conn, &r) == 0); if (s_rssi_ok) s_rssi = r;
 }
+/* Site-check (contract) evaluation costs 2-5 s per contract on this CPU. It must never delay Bluetooth or a message send, so it only runs
+ * when no phone is connected and nothing happened on the radio for 30 s; otherwise it is retried every 5 s. */
+static volatile uint64_t s_last_ble_s;
+static esp_timer_handle_t s_eval_timer;
+static volatile bool s_eval_resume;   /* true: continue the interrupted evaluation, false: start a new one */
+static void eval_retry_cb(void *arg) { (void)arg; post_item(s_eval_resume ? IT_EVAL_STEP : IT_EVAL_BEGIN); }
+static bool ble_busy(void) { return relay_gatt_connected() || mono_s() < s_last_ble_s + 30; }
+static void defer_eval(bool resume) {
+  s_eval_resume = resume;
+  if (!s_eval_timer) { const esp_timer_create_args_t a = { .callback = eval_retry_cb, .name = "eval_retry" }; if (esp_timer_create(&a, &s_eval_timer) != ESP_OK) return; }
+  esp_timer_stop(s_eval_timer); esp_timer_start_once(s_eval_timer, 5 * 1000000ULL);
+}
+/* The protocol worker owns the node. The Wi-Fi uplink task may touch it only between relay_gatt_lock()/unlock(), and only while Bluetooth is idle. */
+static SemaphoreHandle_t s_node_mu;
+void relay_gatt_lock(void) { if (s_node_mu) xSemaphoreTake(s_node_mu, portMAX_DELAY); }
+void relay_gatt_unlock(void) { if (s_node_mu) xSemaphoreGive(s_node_mu); }
+bool relay_gatt_ble_busy(void) { return ble_busy(); }
+void relay_gatt_poke(void) { post_item(IT_TICK); }   /* republish the status snapshot after the uplink changed the store */
 static void relay_worker(void *arg) {
   item_t it; relay_link_io lio = { emit_cb, NULL };
   for (;;) {
     if (xQueueReceive(s_q, &it, portMAX_DELAY) != pdTRUE) continue;
+    relay_gatt_lock();
+    if (it.type != IT_EVAL_BEGIN && it.type != IT_EVAL_STEP && it.type != IT_TICK) s_last_ble_s = mono_s();
     switch (it.type) {
       case IT_CONNECT: relay_link_init(&s_link, s_node, true, false, s_att, &lio, mono_s()); relay_link_start(&s_link); break;
       case IT_MTU: relay_link_set_att(&s_link, it.len); break;
       case IT_TICK: relay_session_tick(&s_link.sess); read_rssi(); break;
       case IT_EVAL_BEGIN:
 #if CONFIG_RELAY_DEMO_CONTRACT_HOOK
+        if (ble_busy()) { defer_eval(false); break; }
         if (demo_contract_begin(s_node)) post_item(IT_EVAL_STEP);
 #endif
         break;
       case IT_EVAL_STEP:
 #if CONFIG_RELAY_DEMO_CONTRACT_HOOK
+        if (ble_busy()) { defer_eval(true); break; }   /* resumes where it stopped; nothing is lost */
         if (demo_contract_step(s_node)) post_item(IT_EVAL_STEP);   /* one contract per item so BLE items interleave */
 #endif
         break;
@@ -168,6 +191,7 @@ static void relay_worker(void *arg) {
         break; }
     }
     publish_status();
+    relay_gatt_unlock();
   }
 }
 
@@ -241,6 +265,7 @@ static void dbg_hook(const char *fmt, ...) { char b[160]; va_list ap; va_start(a
 int relay_gatt_start(relay_node *n) {
   relay_debug_hook = dbg_hook; s_node = n; s_q = xQueueCreateWithCaps(96, sizeof(item_t), MALLOC_CAP_SPIRAM);   /* bursts of write-without-response frames; kept in PSRAM */ s_ind_sem = xSemaphoreCreateBinary();
   if (!s_q || !s_ind_sem) return -1;
+  s_node_mu = xSemaphoreCreateMutex();
   xTaskCreate(relay_worker, "relay_worker", 12288, NULL, 5, NULL);
   ble_hs_cfg.sync_cb = on_sync; ble_hs_cfg.reset_cb = on_reset;
   ble_svc_gap_init(); ble_svc_gatt_init();

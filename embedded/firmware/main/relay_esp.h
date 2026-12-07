@@ -14,6 +14,10 @@ esp_err_t relay_board_i2c_get(i2c_master_bus_handle_t *out);
 bool relay_audio_init(void);
 bool relay_audio_ready(void);
 bool relay_audio_mic_active(void);
+/* Emergency siren on the speaker (full volume, self-limited to 60 s). */
+bool relay_alarm_start(uint32_t seconds);
+void relay_alarm_stop(void);
+bool relay_alarm_active(void);
 int relay_audio_capture(int16_t *mono, size_t samples, uint32_t timeout_ms, size_t *captured);
 int relay_audio_play(const int16_t *mono, size_t samples, uint32_t timeout_ms, size_t *played);
 /* ES3C40P BAT_ADC: GPIO9 / ADC1_CH8 behind the documented 100K/100K divider. */
@@ -24,6 +28,16 @@ bool relay_gatt_connected(void);
 /* Ask the protocol worker to sign and store a message from this board: kind 1 = alert to everyone, 2 = help request to the admins. */
 void relay_gatt_post_send(int kind);
 bool relay_gatt_post_text(const char *text);
+/* Node access for the Wi-Fi uplink (never while Bluetooth is busy) */
+void relay_gatt_lock(void);
+void relay_gatt_unlock(void);
+bool relay_gatt_ble_busy(void);
+void relay_gatt_poke(void);
+/* Wi-Fi uplink to the RELAY Station (configured over the console; inactive until then) */
+void relay_wifi_start(relay_node *n);
+bool relay_wifi_set(const char *ssid, const char *pass);   /* NULL ssid clears */
+bool relay_wifi_set_station(const char *url);
+void relay_wifi_print_status(void);
 /* UART provisioning console + identity print */
 void relay_console_start(relay_node *n);
 /* demo hook + status */

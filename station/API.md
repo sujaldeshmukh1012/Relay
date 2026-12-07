@@ -55,6 +55,8 @@ Body: `{"records":["<transfer record hex>", ...]}` (at most 64). A transfer reco
 
 Records in the order the station accepted them. Pass `next` as the next `after`. **Audience filtering:** a device receives broadcasts, records addressed to it and its own records; devices holding the authority or contract-approver role receive everything. Other members' help requests and direct messages are never returned to them.
 
+Devices with no phone (the ESP32 beacon over Wi-Fi) use exactly the same endpoints; the beacon takes its clock from `/v1/info` `time`, so the Station clock is the reference.
+
 ### `POST /v1/telemetry`
 
 Body (JSON object, at most 16 KiB; the device id comes from the auth header):

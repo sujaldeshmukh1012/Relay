@@ -31,4 +31,5 @@ void app_main(void) {
   relay_console_start(&s_node);
   relay_status_view_start();
   if (relay_gatt_start(&s_node) != 0) ESP_LOGE(TAG, "GATT start failed");
+  relay_wifi_start(&s_node);   /* does nothing until `relay-wifi` / `relay-station` have been set */
 }

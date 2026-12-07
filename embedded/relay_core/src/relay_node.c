@@ -1,3 +1,10 @@
+/* Large evaluation scratch buffers are static (no stack use). On ESP32 they live in external RAM (PSRAM) to keep internal RAM for Bluetooth/Wi-Fi/LVGL. */
+#if defined(ESP_PLATFORM)
+#include "esp_attr.h"
+#define RELAY_BIGBSS EXT_RAM_BSS_ATTR
+#else
+#define RELAY_BIGBSS
+#endif
 #include "relay/relay_node.h"
 #include "relay/relay_crypto.h"
 #include <string.h>
@@ -135,7 +142,7 @@ static int alloc_seq(relay_node *n, uint64_t *out) {
   *out = n->next_seq++; return 0;
 }
 int relay_node_make_object_aud(relay_node *n, uint16_t type, const uint8_t *payload, size_t pn, const relay_epoch *exp, const uint8_t *aud, size_t aud_n, uint8_t oid[32], uint8_t *rec_out, size_t cap, size_t *rec_n) {
-  static uint8_t obj[RELAY_MAX_OBJECT_RECORD], cose[RELAY_MAX_OBJECT_RECORD + 200]; size_t on, cn; uint64_t seq; int rc;
+  static RELAY_BIGBSS uint8_t obj[RELAY_MAX_OBJECT_RECORD], cose[RELAY_MAX_OBJECT_RECORD + 200]; size_t on, cn; uint64_t seq; int rc;
   if ((rc = alloc_seq(n, &seq)) != 0) return rc;
   relay_envspec s = { type, n->trust.ws, n->id.id, seq, aud, aud_n, NULL, exp, payload, pn };
   if ((rc = relay_env_build(&s, obj, sizeof obj, &on)) != 0) return rc;
@@ -247,14 +254,14 @@ int relay_node_accept(relay_node *n, const uint8_t *rec, size_t rn, const uint8_
   return 0;                                                               /* caller may now ACK DURABLY_STORED */
 }
 int relay_node_store_cose(relay_node *n, const uint8_t *cose, size_t cn) {
-  static uint8_t rec[RELAY_MAX_OBJECT_RECORD]; relay_cose c; size_t rn; uint8_t oid[32]; int rc;
+  static RELAY_BIGBSS uint8_t rec[RELAY_MAX_OBJECT_RECORD]; relay_cose c; size_t rn; uint8_t oid[32]; int rc;
   if ((rc = relay_cose_parse(cose, cn, &c)) != 0) return rc;
   relay_sha256(c.payload, c.payload_n, oid);
   if ((rc = relay_record_encode(oid, cose, cn, rec, sizeof rec, &rn)) != 0) return rc;
   return relay_node_accept(n, rec, rn, oid, NULL, NULL);
 }
 int relay_node_revalidate(relay_node *n) {
-  static uint8_t rec[RELAY_MAX_OBJECT_RECORD]; uint8_t ids[RELAY_STORE_MAX_OBJECTS][32]; int ni = 0, promoted = 0;
+  static RELAY_BIGBSS uint8_t rec[RELAY_MAX_OBJECT_RECORD]; uint8_t ids[RELAY_STORE_MAX_OBJECTS][32]; int ni = 0, promoted = 0;
   for (int i = 0; i < n->store.nidx; i++) if (n->store.idx[i].state == RELAY_OS_INCOMPLETE) memcpy(ids[ni++], n->store.idx[i].oid, 32);
   for (int i = 0; i < ni; i++) {
     size_t rn; if (relay_store_read(&n->store, ids[i], rec, sizeof rec, &rn) != 0) continue;
@@ -283,9 +290,9 @@ static bool aud_includes(const relay_env *e, const uint8_t id[32]) {
 static bool store_exists(void *u, const uint8_t id[32]) { relay_node *n = u; const relay_obj_info *e = relay_store_find(&n->store, id); return e && e->state != RELAY_OS_INCOMPLETE && e->state != RELAY_OS_QUARANTINED; }
 /* ---- demo-contract evaluation support: load stored objects into PROSP structures and persist a result ---- */
 int relay_node_evaluate_contract_ex(relay_node *n, const uint8_t cid[32], const relay_epoch *ee, uint8_t tc, relay_eval_out *out, bool persist) {
-  static uint8_t cbuf[RELAY_MAX_OBJECT_RECORD];
-  static relay_contract k; static relay_atom atoms[RELAY_NODE_EVAL_OBJS]; static relay_cov covs[RELAY_MAX_COVERAGE]; static relay_inval invs[RELAY_MAX_INVALIDATIONS];
-  static relay_member mem[RELAY_MAX_MEMBERS]; static relay_result res; static uint8_t pbuf[1024], rec[RELAY_MAX_OBJECT_RECORD];
+  static RELAY_BIGBSS uint8_t cbuf[RELAY_MAX_OBJECT_RECORD];
+  static RELAY_BIGBSS relay_contract k; static RELAY_BIGBSS relay_atom atoms[RELAY_NODE_EVAL_OBJS]; static RELAY_BIGBSS relay_cov covs[RELAY_MAX_COVERAGE]; static RELAY_BIGBSS relay_inval invs[RELAY_MAX_INVALIDATIONS];
+  static RELAY_BIGBSS relay_member mem[RELAY_MAX_MEMBERS]; static RELAY_BIGBSS relay_result res; static RELAY_BIGBSS uint8_t pbuf[1024], rec[RELAY_MAX_OBJECT_RECORD];
   size_t rn; int rc;
   /* contract */
   if ((rc = relay_store_read(&n->store, cid, cbuf, sizeof cbuf, &rn)) != 0) return rc;
@@ -294,7 +301,7 @@ int relay_node_evaluate_contract_ex(relay_node *n, const uint8_t cid[32], const 
   relay_evalctx x; memset(&x, 0, sizeof x); memcpy(x.scope_id, k.scope_id, 32); x.ents = k.ents_cur; x.nents = k.nents; x.epoch = *ee; x.conf = tc;
   x.policy_epoch = n->trust.policy_epoch; memcpy(x.trust, RELAY_TRUST_POLICY_ID, 32);
   /* other objects: object bytes must stay resident while pointers into them are used */
-  static uint8_t pool[RELAY_NODE_EVAL_OBJS][RELAY_NODE_EVAL_OBJ_BYTES]; size_t na = 0, nc = 0, ni = 0, np = 0;
+  static RELAY_BIGBSS uint8_t pool[RELAY_NODE_EVAL_OBJS][RELAY_NODE_EVAL_OBJ_BYTES]; size_t na = 0, nc = 0, ni = 0, np = 0;
   const relay_obj_info *list[RELAY_STORE_MAX_OBJECTS]; size_t nl = relay_store_list(&n->store, list, RELAY_STORE_MAX_OBJECTS);
   relay_signed sg;
   for (size_t i = 0; i < nl; i++) {

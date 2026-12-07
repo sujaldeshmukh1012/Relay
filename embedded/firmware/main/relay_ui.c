@@ -422,8 +422,43 @@ static void render(const relay_status_t *s) {
   if (keep > 0 && s_body) lv_obj_scroll_to_y(s_body, keep, LV_ANIM_OFF);
   s_prev_scr = s_scr; s_last_render_us = esp_timer_get_time();
 }
+/* ---- full-screen emergency alert: shown (with the siren) for every NEW alert from someone else; STOP silences it ---- */
+static lv_obj_t *s_alert_ov, *s_alert_who, *s_alert_body;
+static void alert_stop_cb(lv_event_t *e) { (void)e; relay_alarm_stop(); if (s_alert_ov) lv_obj_add_flag(s_alert_ov, LV_OBJ_FLAG_HIDDEN); s_have_prev = false; }
+static void show_alert(const relay_ui_msg *m) {
+  if (!s_alert_ov) {
+    s_alert_ov = lv_obj_create(lv_layer_top()); lv_obj_remove_flag(s_alert_ov, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(s_alert_ov, LV_PCT(100), LV_PCT(100)); lv_obj_set_style_radius(s_alert_ov, 0, 0);
+    lv_obj_set_style_bg_color(s_alert_ov, lv_color_hex(0xB3121B), 0); lv_obj_set_style_bg_opa(s_alert_ov, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(s_alert_ov, 0, 0); lv_obj_set_style_pad_all(s_alert_ov, 14, 0);
+    lv_obj_t *t = lv_label_create(s_alert_ov); lv_label_set_text(t, LV_SYMBOL_WARNING "  ALERT"); lv_obj_set_style_text_font(t, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(t, lv_color_white(), 0); lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 6);
+    s_alert_who = lv_label_create(s_alert_ov); lv_obj_set_style_text_font(s_alert_who, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(s_alert_who, lv_color_hex(0xFFD9DB), 0); lv_obj_align(s_alert_who, LV_ALIGN_TOP_MID, 0, 46);
+    s_alert_body = lv_label_create(s_alert_ov); lv_label_set_long_mode(s_alert_body, LV_LABEL_LONG_WRAP); lv_obj_set_width(s_alert_body, LV_PCT(100));
+    lv_obj_set_style_text_font(s_alert_body, &lv_font_montserrat_20, 0); lv_obj_set_style_text_color(s_alert_body, lv_color_white(), 0); lv_obj_align(s_alert_body, LV_ALIGN_TOP_LEFT, 0, 86);
+    lv_obj_t *b = lv_obj_create(s_alert_ov); lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE); lv_obj_set_size(b, 280, 76); lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, -4);
+    lv_obj_set_style_radius(b, 14, 0); lv_obj_set_style_bg_color(b, lv_color_white(), 0); lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0); lv_obj_set_style_border_width(b, 0, 0);
+    lv_obj_t *bl = lv_label_create(b); lv_label_set_text(bl, "STOP ALARM"); lv_obj_set_style_text_font(bl, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(bl, lv_color_hex(0xB3121B), 0); lv_obj_center(bl);
+    lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(b, alert_stop_cb, LV_EVENT_CLICKED, NULL);
+  }
+  char who[48]; snprintf(who, sizeof who, "%s from %02X%02X%02X%02X", m->official ? "Verified authority" : "Team member", m->origin4[0], m->origin4[1], m->origin4[2], m->origin4[3]);
+  lv_label_set_text(s_alert_who, who); lv_label_set_text(s_alert_body, m->text);
+  lv_obj_remove_flag(s_alert_ov, LV_OBJ_FLAG_HIDDEN); lv_obj_move_foreground(s_alert_ov);
+}
+static void check_new_alert(const relay_status_t *s) {
+  static bool init; static uint8_t o[4]; static uint32_t seq;
+  bool have = s->n_alert && s->n_msgs && s->msgs[0].kind == 'A';
+  if (!init) { init = true; if (have) { memcpy(o, s->msgs[0].origin4, 4); seq = s->msgs[0].seq; } return; }   /* alerts already stored at boot do not ring */
+  if (!have || (seq == s->msgs[0].seq && !memcmp(o, s->msgs[0].origin4, 4))) return;
+  memcpy(o, s->msgs[0].origin4, 4); seq = s->msgs[0].seq;
+  if (s->msgs[0].mine) return;                                       /* the board's own alert never rings the board */
+  show_alert(&s->msgs[0]); relay_display_wake(); relay_alarm_start(25);
+}
 static void refresh_cb(lv_timer_t *t) {
   relay_status_t s; relay_status_get(&s);
+  check_new_alert(&s);
   static bool mic_seen;
   bool mic_now = relay_audio_mic_active(), mic_changed = mic_now != mic_seen; mic_seen = mic_now;
   bool changed = !s_have_prev || memcmp(&s, &s_prev, sizeof s);

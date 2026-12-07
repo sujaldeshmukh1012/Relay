@@ -29,6 +29,7 @@
 		6415F15D6B80FA716BD2C5AD /* RelayBLE in Frameworks */ = {isa = PBXBuildFile; productRef = 6F3F9D6C2C51141A8C352391 /* RelayBLE */; };
 		64B42E91AE04DCDFDB04F3C0 /* LiteMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 208FABAB2AC8DBED1C1FD0CD /* LiteMessages.swift */; };
 		79523417F1BDC6AE8868641A /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A83A5FA00FEFAE6C1BB24A48 /* HomeView.swift */; };
+		7AF5CF6B5657B8A659901ABD /* AlertAlarm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 003D25A3CC42EFFFA76839C2 /* AlertAlarm.swift */; };
 		7D5792B28DCC9BF1719BCB8A /* RelayProsp in Frameworks */ = {isa = PBXBuildFile; productRef = 963439677EFE50AF33F41259 /* RelayProsp */; };
 		7E72BC8C1805A4754D79223E /* registry in Resources */ = {isa = PBXBuildFile; fileRef = 021CEEC115A213ACA177E674 /* registry */; };
 		952A23271F59F5BC4F70C735 /* StationLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07897F2875287E49B1EEEFE2 /* StationLink.swift */; };
@@ -50,6 +51,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		003D25A3CC42EFFFA76839C2 /* AlertAlarm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertAlarm.swift; sourceTree = "<group>"; };
 		021CEEC115A213ACA177E674 /* registry */ = {isa = PBXFileReference; lastKnownFileType = folder; name = registry; path = ../../core/registry; sourceTree = SOURCE_ROOT; };
 		07897F2875287E49B1EEEFE2 /* StationLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationLink.swift; sourceTree = "<group>"; };
 		2040A4CFEBDE449DB762BD21 /* RelayApp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RelayApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -160,6 +162,7 @@
 		87A463487C32C406347325D7 /* RelayLite */ = {
 			isa = PBXGroup;
 			children = (
+				003D25A3CC42EFFFA76839C2 /* AlertAlarm.swift */,
 				4266B18E3991553B5B52F1D7 /* AutoMesh.swift */,
 				C4CBAE51B42A88B89171E1D0 /* LiteApp.swift */,
 				208FABAB2AC8DBED1C1FD0CD /* LiteMessages.swift */,
@@ -326,6 +329,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7AF5CF6B5657B8A659901ABD /* AlertAlarm.swift in Sources */,
 				F086B57E30848856906FF179 /* AppModel.swift in Sources */,
 				C77D715DC51CDDBFF7A10466 /* AutoMesh.swift in Sources */,
 				0C9FEAE09C3D82F01A2C826D /* HomeView.swift in Sources */,

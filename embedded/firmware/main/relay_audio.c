@@ -104,3 +104,48 @@ int relay_audio_play(const int16_t *mono, size_t samples, uint32_t timeout_ms, s
   if (esp_codec_dev_set_out_mute(s_codec, true) != ESP_CODEC_DEV_OK && result == 0) result = RELAY_L_FAULT;
   *played = done; return result ? result : (done == samples ? 0 : RELAY_L_FAULT);
 }
+
+/* ---------- emergency alarm: loud two-tone siren on the speaker ----------
+ * Square waves at full scale (louder than a sine at the same peak), 1 kHz / 1.33 kHz alternating every 0.4 s, speaker volume 100 while it
+ * sounds (restored afterwards). One task; stop at any time; self-limited. Skipped while the microphone is in use (shared I2S). */
+#include "freertos/task.h"
+#include "esp_timer.h"
+#include "esp_heap_caps.h"
+#define ALARM_CHUNK 1600   /* 0.2 s at 8 kHz */
+static int16_t *s_alarm_buf;   /* PSRAM, allocated when an alarm starts */
+static volatile bool s_alarm_run;
+bool relay_alarm_active(void) { return s_alarm_run; }
+void relay_alarm_stop(void) { s_alarm_run = false; }
+static void alarm_task(void *arg) {
+  uint32_t secs = (uint32_t)(uintptr_t)arg;
+  if (!s_alarm_buf) s_alarm_buf = heap_caps_malloc(ALARM_CHUNK * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+  if (!s_alarm_buf) { s_alarm_run = false; vTaskDelete(NULL); }
+  int64_t end = esp_timer_get_time() + (int64_t)secs * 1000000; unsigned chunk = 0;
+  esp_codec_dev_set_out_vol(s_codec, 100);
+  if (esp_codec_dev_set_out_mute(s_codec, false) == ESP_CODEC_DEV_OK) {
+    while (s_alarm_run && esp_timer_get_time() < end) {
+      const int half = ((chunk / 2) % 2) ? 3 : 4;   /* samples per half period: 4 -> 1000 Hz, 3 -> 1333 Hz */
+      for (int i = 0; i < ALARM_CHUNK; i++) s_alarm_buf[i] = (((i / half) & 1) ? -30000 : 30000);
+      for (size_t done = 0; done < ALARM_CHUNK && s_alarm_run;) {
+        size_t count = ALARM_CHUNK - done; if (count > BLOCK_SAMPLES) count = BLOCK_SAMPLES;
+        for (size_t i = 0; i < count; i++) s_stereo[i * 2] = s_stereo[i * 2 + 1] = s_alarm_buf[done + i];
+        size_t bytes = 0; if (i2s_channel_write(s_tx, s_stereo, count * 2 * sizeof(int16_t), &bytes, pdMS_TO_TICKS(500)) != ESP_OK || !bytes) { s_alarm_run = false; break; }
+        done += bytes / (2 * sizeof(int16_t));
+      }
+      chunk++;
+    }
+    esp_codec_dev_set_out_mute(s_codec, true);
+  }
+  esp_codec_dev_set_out_vol(s_codec, 65);
+  s_alarm_run = false; ESP_LOGI("relay_audio", "alarm stopped"); vTaskDelete(NULL);
+}
+/* Returns false if audio is unavailable, busy with the microphone, or an alarm already sounds. */
+bool relay_alarm_start(uint32_t seconds) {
+  if (s_alarm_run || s_mic_active) return false;
+  if (!s_ready && !relay_audio_init()) return false;   /* lazy init: the codec is only powered when first needed */
+  if (seconds < 1) seconds = 1;
+  if (seconds > 60) seconds = 60;
+  s_alarm_run = true;
+  if (xTaskCreate(alarm_task, "relay_alarm", 4096, (void *)(uintptr_t)seconds, 4, NULL) != pdPASS) { s_alarm_run = false; return false; }
+  ESP_LOGW("relay_audio", "ALARM on for up to %u s", (unsigned)seconds); return true;
+}
