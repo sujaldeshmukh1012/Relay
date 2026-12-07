@@ -37,7 +37,6 @@ final class IOSProbe: PlatformProbe {
         }
     }
     func internetReachable() -> Bool? { online }
-    func aiAvailability() -> String { model?.ai.statusText ?? "Firebase AI Logic not set up (manual evidence only)" }
     func permissionSummary() -> String { "Bluetooth authorization: \(CBCentralManager.authorization == .allowedAlways ? "granted" : "\(CBCentralManager.authorization.rawValue)")" }
 }
 
@@ -76,8 +75,6 @@ final class AppModel: ObservableObject {
 
     // UI-facing live data (real readings only)
     let telemetry = DeviceTelemetry()
-    let ai = AIService()
-    private var aiObserver: AnyCancellable?
     let mesh = MeshStore()
     @Published var activity: [ActivityItem] = []
     @Published var connectedBLE: String?
@@ -101,7 +98,6 @@ final class AppModel: ObservableObject {
         // forward child changes so views observing the model redraw when mesh/telemetry data changes
         meshObserver = mesh.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         telemetryObserver = telemetry.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
-        aiObserver = ai.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send(); self?.probesChanged() }
     }
 
     func note(_ text: String, icon: String = "circle.fill", tone: ActivityTone = .neutral) {
@@ -386,20 +382,6 @@ final class AppModel: ObservableObject {
         guard let node, let o = node.object(id), let a = try? EvidenceAtom(object: o) else { return }
         do { let n = try node.createEvidence(entity: a.entityID, predicate: a.predicateID, value: a.value, unit: a.unitID, confirmation: .observed, observation: Data("validated candidate \(id.hex.prefix(8))".utf8)); log("candidate \(id.hex.prefix(8)) validated -> new OBSERVED atom \(n.objectID.hex.prefix(12))") }
         catch { banner = "\(error)" }
-        refresh()
-    }
-
-    /// AI output is ALWAYS stored as CANDIDATE (core spec: never authoritative). ASCII-only provenance note.
-    func saveAICandidate(_ o: AIObservation, provenance: String) {
-        guard let node else { return }
-        let ascii = String((provenance + ": " + o.rationale).unicodeScalars.filter { $0.value >= 0x20 && $0.value <= 0x7e }.map(Character.init).prefix(200))
-        let value: TypedValue = o.predicate == 1 ? .int(Int64(o.intValue ?? 0)) : .bool(o.boolValue ?? false)
-        let unit = o.predicate == 1 ? UnitID.count : UnitID.boolean
-        do {
-            let ev = try node.createEvidence(entity: DemoContract.entity, predicate: o.predicate, value: value, unit: unit, confirmation: .candidate, observation: Data(ascii.utf8))
-            log("AI candidate evidence \(ev.objectID.hex.prefix(12)) predicate \(o.predicate)")
-            note("Saved an AI suggestion: \(DemoContract.predicateNames[o.predicate] ?? "item")", icon: "sparkles", tone: .signal)
-        } catch { banner = "\(error)" }
         refresh()
     }
 

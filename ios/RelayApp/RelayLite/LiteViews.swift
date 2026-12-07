@@ -2,47 +2,54 @@ import SwiftUI
 import RelayProtocol
 import RelayKit
 
-// MARK: - Cloud relay screen
+// MARK: - Station screen
 
 struct LiteCloudView: View {
     @EnvironmentObject var model: AppModel
-    @EnvironmentObject var cloud: CloudRelay
+    @EnvironmentObject var station: StationLink
     @State private var now = Date()
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     var body: some View {
-        Screen(title: "Cloud relay") {
+        Screen(title: "Station") {
             HeroCard {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(cloud.meshAlone ? "MESH ALONE" : "MESH ACTIVE").font(.system(size: 11, weight: .heavy)).tracking(1.2).foregroundColor(Theme.heroSignal)
-                    Text(cloud.enabled ? cloud.status : "Cloud relay is off").font(.system(size: 22, weight: .bold)).foregroundColor(.white)
-                    Text(cloud.detail).font(.system(size: 14)).foregroundColor(Theme.heroMuted)
-                    HStack(spacing: 8) { Pill(text: cloud.online ? "Internet on" : "No internet", icon: cloud.online ? "wifi" : "wifi.slash", tint: cloud.online ? Theme.heroSignal : Theme.heroMuted); if cloud.busy { Pill(text: "Working…", icon: "arrow.triangle.2.circlepath", tint: Theme.heroSignal) } }
-                    Button("Sync with cloud now") { cloud.syncNow() }.buttonStyle(PrimaryButtonStyle(tint: Theme.heroAction, fg: Theme.onHeroAction)).disabled(!cloud.online || !cloud.configured)
+                    Text("RELAY STATION").font(.system(size: 11, weight: .heavy)).tracking(1.2).foregroundColor(Theme.heroSignal)
+                    Text(station.status).font(.system(size: 22, weight: .bold)).foregroundColor(.white)
+                    Text(station.detail).font(.system(size: 14)).foregroundColor(Theme.heroMuted)
+                    if station.busy { Pill(text: "Working…", icon: "arrow.triangle.2.circlepath", tint: Theme.heroSignal) }
+                    Button("Sync with station now") { station.syncNow() }.buttonStyle(PrimaryButtonStyle(tint: Theme.heroAction, fg: Theme.onHeroAction)).disabled(!station.configured || station.busy)
                 }
             }
             HStack(spacing: 12) {
-                MetricTile(value: "\(cloud.totalPushed)", label: "sent to cloud", icon: "icloud.and.arrow.up.fill", tint: Theme.signal)
-                MetricTile(value: "\(cloud.totalPulled)", label: "from cloud", icon: "icloud.and.arrow.down.fill", tint: Theme.accent)
+                MetricTile(value: "\(station.totalPushed)", label: "sent to station", icon: "laptopcomputer.and.arrow.down", tint: Theme.signal)
+                MetricTile(value: "\(station.totalPulled)", label: "from station", icon: "laptopcomputer", tint: Theme.accent)
             }
             Card {
                 VStack(alignment: .leading, spacing: 0) {
-                    Toggle("Use the cloud when the mesh is not enough", isOn: $cloud.enabled).tint(Theme.signal).padding(.vertical, 6)
-                    Hairline(); KV(key: "Last sent", value: cloud.lastPush.map { Friendly.ago($0, now: now) } ?? "never")
-                    Hairline(); KV(key: "Last checked", value: cloud.lastPull.map { Friendly.ago($0, now: now) } ?? "never")
-                    Hairline(); KV(key: "Cloud project", value: cloud.configured ? "Firebase (Firestore)" : "not set up", tint: cloud.configured ? nil : Theme.attention)
+                    Toggle("Sync with the station", isOn: $station.enabled).tint(Theme.signal).padding(.vertical, 6)
+                    Hairline()
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Station address").font(.system(size: 13)).foregroundColor(Theme.textSecondary)
+                        TextField("http://192.168.1.20:8787 or the tunnel URL", text: $station.urlText).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).font(.system(size: 15, design: .monospaced))
+                    }.padding(.vertical, 8)
+                    Hairline()
+                    Toggle("Share my position with the station", isOn: $station.shareLocation).tint(Theme.signal).padding(.vertical, 6)
+                    Hairline(); KV(key: "Last sent", value: station.lastPush.map { Friendly.ago($0, now: now) } ?? "never")
+                    Hairline(); KV(key: "Last checked", value: station.lastPull.map { Friendly.ago($0, now: now) } ?? "never")
+                    Hairline(); KV(key: "Last report", value: station.lastReport.map { Friendly.ago($0, now: now) } ?? "never")
                 }
             }
-            if let e = cloud.lastError { Card { Text(e).font(.system(size: 13)).foregroundColor(Theme.danger) } }
+            if let e = station.lastError { Card { Text(e).font(.system(size: 13)).foregroundColor(Theme.danger) } }
             SectionTitle(text: "How it works")
             Card {
                 VStack(alignment: .leading, spacing: 10) {
-                    step("1", "The mesh comes first.", "Phones pass messages to each other over Bluetooth. No internet needed.")
-                    step("2", "No other device nearby?", "After a few seconds alone, this phone backs its messages up to the cloud.")
-                    step("3", "Far away but online?", "A phone with internet fetches everything from the cloud and stores it.")
-                    step("4", "Then Bluetooth takes over.", "That phone passes the messages on to devices around it that have no internet.")
+                    step("1", "The mesh comes first.", "Phones and beacons pass messages over Bluetooth. No internet needed.")
+                    step("2", "The station is the record.", "When this phone can reach the station (same Wi-Fi, or its tunnel address), it uploads what it holds and fetches what it is missing.")
+                    step("3", "Everything is verified.", "The station checks every record before storing it, and this phone checks everything it gets back, exactly as over Bluetooth.")
+                    step("4", "Position is opt-in.", "Your location goes to the station only if you switch it on above. Battery level is always reported.")
                 }
             }
-            Text("The cloud is only a courier. Every item is signed, so a phone accepts it only from your team, exactly as over Bluetooth. Messages are not encrypted.").font(.system(size: 12)).foregroundColor(Theme.textMuted).padding(.horizontal, 4)
+            Text("The station is only a courier and archive. Messages are signed, not encrypted.").font(.system(size: 12)).foregroundColor(Theme.textMuted).padding(.horizontal, 4)
         }
         .onReceive(timer) { now = $0 }
     }

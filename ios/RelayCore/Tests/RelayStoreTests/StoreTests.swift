@@ -174,7 +174,6 @@ final class StoreTests: XCTestCase {
         var bt = BluetoothAvailability.poweredOn, net: Bool? = false
         func bluetooth() -> BluetoothAvailability { bt }
         func internetReachable() -> Bool? { net }
-        func aiAvailability() -> String { "none (test)" }
         func permissionSummary() -> String { "test" }
     }
 

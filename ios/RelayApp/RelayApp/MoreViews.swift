@@ -41,7 +41,6 @@ struct MoreView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     BannerView()
-                    row("Smart report (AI)", "Turn a description or photo into a draft report. Needs internet.", "sparkles", Theme.signal) { AIPage(ai: model.ai) }
                     row("Add a field report", "Record what you see on site", "square.and.pencil", Theme.signal) { EvidencePage() }
                     row("Settings & team", "Your device ID, team invite and setup checks", "gearshape.2.fill", Theme.accent) { SystemPage() }
                     row("Technical details", "Counters, logs and self-tests for engineers", "stethoscope", Theme.info) { LabPage() }
@@ -190,7 +189,7 @@ struct EvidencePage: View {
                     }
                 }
             }
-            Text("AI: \(model.infra.ai). AI suggestions never count by themselves. A person must confirm each one first.").font(.system(size: 12)).foregroundColor(Theme.textMuted).padding(.horizontal, 4)
+            Text("Field reports are created and signed on this device. No cloud inference is used.").font(.system(size: 12)).foregroundColor(Theme.textMuted).padding(.horizontal, 4)
         }
     }
 }
@@ -267,7 +266,7 @@ struct SystemPage: View {
                     Hairline(); KV(key: "Internet", value: model.infra.internet, note: "Informational only.")
                     Hairline(); KV(key: "Storage", value: model.infra.storage.map { "\($0.objectCount) items · \(Friendly.bytes($0.usedBytes)) of \(Friendly.bytes($0.maxBytes))" } ?? "unknown", tint: (model.infra.storage?.constrained ?? false) ? Theme.attention : nil)
                     Hairline(); KV(key: "Checking engine", value: model.infra.verificationReady ? "Ready" : "Not ready", tint: model.infra.verificationReady ? Theme.supported : Theme.attention)
-                    Hairline(); KV(key: "AI", value: model.infra.ai)
+                    Hairline(); KV(key: "Field reports", value: "Manual, signed on device")
                 }
             }
             SectionTitle(text: "Your team")

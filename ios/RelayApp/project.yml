@@ -94,6 +94,9 @@ targets:
       path: RelayLite/Info.plist
       properties:
         CFBundleDisplayName: RELAY Lite
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: RELAY Lite connects to your RELAY Station on the local network.
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false

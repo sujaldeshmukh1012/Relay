@@ -11,7 +11,6 @@ public protocol PlatformProbe: AnyObject {
     func bluetooth() -> BluetoothAvailability
     /// nil = unknown. Informational only: nothing in RELAY depends on it.
     func internetReachable() -> Bool?
-    func aiAvailability() -> String
     func permissionSummary() -> String
 }
 
@@ -34,7 +33,6 @@ public struct InfrastructureSnapshot: Sendable {
     public var storageOK = false
     public var verificationReady = false
     public var verificationDetail = ""
-    public var ai = "not configured"
     public var workspaceID: String = "none"
     public var workspaceTrusted = false
     public var policyEpoch: UInt64 = 0
@@ -73,7 +71,7 @@ public final class InfrastructureManager {
         onChange?(snapshot)
     }
 
-    /// Automatic initialisation. No step requires the Internet, an account, Firebase or a UI interaction.
+    /// Automatic initialisation. No step requires the Internet, an account or a UI interaction.
     @discardableResult
     public func initialize() -> InfrastructureSnapshot {
         snapshot = InfrastructureSnapshot(); onChange?(snapshot)
@@ -120,9 +118,8 @@ public final class InfrastructureManager {
 
         // 4 capabilities
         set("capabilities", .running)
-        let ai = probe?.aiAvailability() ?? "unavailable"
         let coarse = Capabilities.iosCoarse(aiLocal: false, aiCloud: false, trustedClock: false)
-        snapshot.capabilityCoarse = coarse; snapshot.ai = ai
+        snapshot.capabilityCoarse = coarse
         let info = CapabilitiesInfo(deviceID: identity.deviceID, coarse: coarse)
         do { try Capabilities.checkProjection(optional: info.optionalCapabilities, supportedTransports: info.supportedTransports, availableTransports: info.availableTransports, connectionRoles: info.connectionRoles, intelligenceFlags: UInt32(info.intelligenceFlags)); set("capabilities", .ok, "coarse=0x\(String(coarse, radix: 16)) (TP|VP|BLE|BLE_CENTRAL), manifest projections valid") }
         catch { snapshot.errors.append("capabilities: \(error)"); set("capabilities", .failed, "\(error)") }

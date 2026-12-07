@@ -4,12 +4,12 @@ import RelayProtocol
 @main
 struct RelayLiteApp: App {
     @StateObject private var model = AppModel()
-    @StateObject private var cloud = CloudRelay()
+    @StateObject private var station = StationLink()
     @StateObject private var mesh = AutoMesh()
     var body: some Scene {
         WindowGroup {
-            LiteRoot().environmentObject(model).environmentObject(cloud).environmentObject(mesh).tint(Theme.accent)
-                .onAppear { model.wantedTypes = [MessageType.message.rawValue, MessageType.workspaceUpdate.rawValue]; model.bootstrap(); cloud.start(model); mesh.start(model) }
+            LiteRoot().environmentObject(model).environmentObject(station).environmentObject(mesh).tint(Theme.accent)
+                .onAppear { model.wantedTypes = [MessageType.message.rawValue, MessageType.workspaceUpdate.rawValue]; model.bootstrap(); station.start(model); mesh.start(model) }
         }
     }
 }
@@ -24,7 +24,7 @@ struct LiteRoot: View {
         TabView {
             LiteMessagesView().tabItem { Label("Messages", systemImage: "bubble.left.and.bubble.right.fill") }
             MeshView().tabItem { Label("Network", systemImage: "point.3.connected.trianglepath.dotted") }
-            LiteCloudView().tabItem { Label("Cloud", systemImage: "icloud.fill") }
+            LiteCloudView().tabItem { Label("Station", systemImage: "laptopcomputer") }
             NavigationStack { SystemPage() }.tabItem { Label("Team", systemImage: "person.3.fill") }
         }
     }

@@ -49,7 +49,7 @@ struct ChatItem: Identifiable {
 
 struct LiteMessagesView: View {
     @EnvironmentObject var model: AppModel
-    @EnvironmentObject var cloud: CloudRelay
+    @EnvironmentObject var station: StationLink
     @EnvironmentObject var mesh: AutoMesh
     @State private var tab = 0
     @State private var text = ""
@@ -109,11 +109,11 @@ struct LiteMessagesView: View {
                     Pill(text: model.sessionState.isLive ? "Sharing" : "\(model.peers.count) nearby", icon: "dot.radiowaves.left.and.right", tint: Theme.heroSignal)
                 }
                 Text(mesh.enabled ? mesh.status : "Mesh sharing is off").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
-                Text(cloud.enabled ? cloud.status : "Cloud backup is off").font(.system(size: 13)).foregroundColor(Theme.heroMuted)
+                Text(station.enabled ? station.status : "Station link is off").font(.system(size: 13)).foregroundColor(Theme.heroMuted)
                 Toggle(isOn: $mesh.enabled) { Text("Share with nearby devices").font(.system(size: 14, weight: .semibold)).foregroundColor(.white) }.tint(Theme.heroSignal)
                 Text("Voluntary. While this is on, your phone passes messages to and from nearby team devices on its own. Turn it off any time.").font(.system(size: 12)).foregroundColor(Theme.heroMuted)
                 if model.onDemoTeam { Text("Not on your team yet. Open the Team tab and add your invite.").font(.system(size: 13, weight: .semibold)).foregroundColor(Color(hex: 0xFFD28B)) }
-                Button("Share now") { mesh.syncSoon(); cloud.syncNow() }.font(.footnote.weight(.semibold)).foregroundColor(Theme.heroAction)
+                Button("Share now") { mesh.syncSoon(); station.syncNow() }.font(.footnote.weight(.semibold)).foregroundColor(Theme.heroAction)
             }
         }
     }
@@ -250,7 +250,7 @@ struct LiteMessagesView: View {
         text = ""
     }
     private func sendHelp() {
-        guard !adminIDs.isEmpty else { model.banner = "No admin is known yet. Sync with a nearby device or the cloud first."; return }
+        guard !adminIDs.isEmpty else { model.banner = "No admin is known yet. Sync with a nearby device or the station first."; return }
         var h = HelpRequest(); h.needs = Self.needChoices.filter { needs.contains($0) }.map { $0.lowercased() }; h.people = people; h.note = text
         if includeLocation, let l = model.telemetry.location { h.lat = l.coordinate.latitude; h.lon = l.coordinate.longitude; h.acc = l.horizontalAccuracy }
         let b = model.telemetry.batteryLevel; if b >= 0 { h.battery = Int((b * 100).rounded()) }

@@ -1,5 +1,7 @@
 # iOS (Swift) reference implementation: status
 
+> Migration note (2026-12-05): Firebase AI Logic/Gemini, App Check debug-token handling, AI credentials, and the AI report screen have been removed from the active iOS source. Manual evidence capture, candidate validation for previously stored records, BLE, automatic mesh behavior, emergency messaging, help requests, location consent, and the Firestore transport prototype remain. The historical results below predate this migration; current verification is tracked in `TODO.md` until a new conformance record is written.
+
 Scope: RELAY Core v1.0.0 / MIP-1 Verification Participant, BLE central. Honest summary: the protocol core is built and passes all
 golden vectors and 102 automated tests on macOS; the app builds for and launches in the iOS Simulator; **nothing has ever run over a
 real BLE link, on a physical iPhone, or against Android/ESP32 code**.
@@ -25,7 +27,7 @@ real BLE link, on a physical iPhone, or against Android/ESP32 code**.
 - unit: protocol/prosp/store/fabric unit tests (76).
 - golden-vector: 144 static checks.
 - simulated transport (in-memory link, NOT BLE): sessions at ATT 20..512, dropped/corrupt/duplicate/reordered segments, resume, expiry, credit violation, storage exhaustion, audience/destination ACK, 3-node logic rehearsal of the physical scenario (24 tests). Storage fault injection is a thrown error at transaction steps, not a power cut.
-- physical BLE: **untested**. cross-platform: **untested**. Firebase/AI: **not implemented** (no SDK added; manual evidence only; candidate-only handling and validate-to-new-atom flow exist without any AI).
+- physical BLE: **untested**. cross-platform: **untested**. Cloud/AI: **none** (Firebase removed 2026-12-06; the RELAY Station replaces it) (no SDK added; manual evidence only; candidate-only handling and validate-to-new-atom flow exist without any AI).
 
 ## Known limitations / deviations
 - RelayBLE never executed; GATT property checks, indication/notify handling, write-without-response flow control, background behaviour are unverified. No background mode, no state restoration.

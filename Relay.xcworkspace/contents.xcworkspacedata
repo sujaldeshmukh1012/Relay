@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Workspace version = "1.0">
+   <FileRef location = "group:ios/RelayApp/RelayApp.xcodeproj"></FileRef>
+   <FileRef location = "group:station/RelayStation.xcodeproj"></FileRef>
+   <FileRef location = "group:ios/RelayCore"></FileRef>
+</Workspace>
