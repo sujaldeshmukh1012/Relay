@@ -18,9 +18,6 @@ serviceAccount*.json
 service-account*.json
 google-services.json
 GoogleService-Info.plist
-firebase-adminsdk*.json
-.firebase/
-.firebaserc.local
 local.properties
 
 # --- OS / editors ---
@@ -45,6 +42,7 @@ coverage/
 
 # --- iOS / Xcode ---
 .build/
+.build-cache/
 build/
 DerivedData/
 xcuserdata/
@@ -74,3 +72,4 @@ sdkconfig.*
 *.log
 tmp/
 .claude/
+

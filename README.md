@@ -25,11 +25,11 @@ PROSP answers: *given this contract and this evidence, is the decision supported
 - Evaluation is a **pure function**: identical contract + evidence set + context gives byte-identical results on iOS, Android and ESP32, regardless of arrival order. Results are one of `SUPPORTED, BLOCKED, INCOMPLETE, CONFLICTED, STALE, UNSUPPORTED, INVALID`.
 - A device with partial evidence produces a **residual proof capsule**: the contract with satisfied obligations reduced away. Another device can **independently recompute** that reduction from the original contract and the cited evidence, and never has to trust a claimed result. Capsules from different devices **merge by set union** of evidence, so disconnected parties converge.
 - Authorized **invalidation** reopens only the obligations that depended on the retracted evidence.
-- AI is optional and never authoritative: model output is *candidate* evidence and cannot satisfy an expression until a human or authorized process validates it into a normal evidence atom.
+- Field reports are created and signed by people or authorized devices. The product has no generative-AI dependency; cloud inference and AI-specific credentials/configuration are being removed from the applications.
 
 ### What the smallest compatible device must do (MIP-1)
 
-Minimal Interoperability Profile 1 requires every participant (iOS, Android, ESP32) to implement deterministic CBOR, SHA-256, HMAC-SHA-256, ES256, mutual authentication, the BLE Fabric profile, transactional storage, exact inventories and the full bounded PROSP evaluator (128 nodes, depth 16, 32 obligations). Topology: **iOS and Android are BLE centrals; ESP32 is the BLE peripheral.** Phone-to-phone BLE, QR, file containers, Wi-Fi, AI and Firebase are optional or experimental and not needed for MIP-1.
+Minimal Interoperability Profile 1 requires every participant (iOS, Android, ESP32) to implement deterministic CBOR, SHA-256, HMAC-SHA-256, ES256, mutual authentication, the BLE Fabric profile, transactional storage, exact inventories and the full bounded PROSP evaluator (128 nodes, depth 16, 32 obligations). Topology: **iOS and Android are BLE centrals; ESP32 is the BLE peripheral.** Phone-to-phone BLE, QR, file containers, Wi-Fi and AI are optional or experimental and not needed for MIP-1.
 
 ### What RELAY is not
 
@@ -40,11 +40,13 @@ No confidentiality (v1 authenticates and signs; it does not encrypt payloads). N
 ```
 core/         Frozen v1.0.0 specification, registries, golden vectors (READ-ONLY for implementers)
 ios/          Swift implementation (CryptoKit, CoreBluetooth, SwiftUI)
-android/      Kotlin implementation (assigned to a separate developer; not in this tree yet)
+android/      Kotlin implementation (planned; placeholder only today)
 embedded/     C implementation for ESP32 (ESP-IDF, NimBLE, mbedTLS) + host-testable core
+station/      RELAY Station: macOS app + Swift engine; local data hub, map dashboard, HTTP API, built-in Cloudflare tunnel
+dashboard/    Earlier browser dashboard prototype (React/TypeScript), paused in favour of station/
+shared/       TypeScript verifier used by the paused dashboard; kept as an independent conformance implementation
 conformance/  Recorded cross-platform test results (never fabricated)
 benchmarks/   Research experiments
-firebase/     Optional cloud/AI infrastructure; never a protocol dependency
 demo/         Demonstration assets
 ISSUES.md     Specification ambiguities found by implementers
 ```
@@ -58,12 +60,14 @@ Start reading at [core/README.md](core/README.md), then [core/PROTOCOL_CONSTANTS
 | Specification v1.0.1 (`core/`) | Frozen; golden vectors verified by an independent script (`python3 -I core/conformance/verify_vectors.py`, needs only Python 3 + OpenSSL) |
 | iOS implementation | In progress; see [ios/](ios/) |
 | ESP32 implementation | In progress; see [embedded/](embedded/) |
-| Android implementation | Not in this repo yet |
-| Physical interoperability | **Not tested** |
+| Android implementation | Planned; placeholder only |
+| RELAY Station (macOS) | Engine, signed HTTP API, local SQLite store, map dashboard and tunnel implemented; engine tested over loopback HTTP, UI built and launched, not yet exercised with a physical iPhone |
+| Cloud services | None. Firebase was removed on 2026-12-06; the station is the hub |
+| Physical interoperability | iOS/ESP32 runs are recorded under `conformance/`; Android not tested |
 | Independent security review | **Not done** |
-| Firebase hybrid AI | Not validated |
+| Generative AI | Removed from the target product; manual signed field reports retained |
 
-Per-platform status files record what has actually been run. Test categories (unit, golden-vector, simulated transport, physical BLE, cross-platform, Firebase inference) are reported separately and one is never evidence for another.
+Per-platform status files record what has actually been run. Test categories (unit, golden-vector, simulated transport, physical BLE, cross-platform, cloud synchronization) are reported separately and one is never evidence for another.
 
 ## Rules for implementers
 

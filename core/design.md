@@ -577,11 +577,11 @@ Mission view: title and scope, compact verification surface, simplified Proof Pa
 2. Home, Network and transfer queue with actual MIP-1 session/object events.
 3. Missions list/detail, manual structured capture, actual bounded verification and capsule exchange on all three devices.
 4. Sequential phone-to-ESP32-to-phone transfer and persistence; visible proof reduction and targeted invalidation.
-5. Mobile AI-assisted mission/evidence workflow with actual supported Firebase hybrid inference and required App Check configuration for the competition; manual fallback remains independent.
+5. (Removed 2026-12-05) Mobile AI-assisted workflow: generative AI and cloud inference are no longer part of the product; manual signed field reports remain.
 6. Basic Lab with object IDs, test results, actual transfer metrics and verification transition log.
 7. Messages and recovery/error states for implemented core communication.
 
-Prioritize the complete vertical slice over broad navigation coverage. Native light/dark theme handling and actual functional recovery states are baseline UI quality, not optional visual polish. If an optional capability is not implemented, omit its action or label it unavailable with a reason; never substitute a fake success. Validate Firebase device/model availability early in parallel with BLE work. Do not claim a completed three-device demo until physically tested.
+Prioritize the complete vertical slice over broad navigation coverage. Native light/dark theme handling and actual functional recovery states are baseline UI quality, not optional visual polish. If an optional capability is not implemented, omit its action or label it unavailable with a reason; never substitute a fake success. Do not claim a completed three-device demo until physically tested.
 
 ### P1: after P0 is functional
 
@@ -710,4 +710,4 @@ Place this file at the root of the RELAY implementation workspace as `design.md`
 
 **Decisions made in v3.0:** retained the four mobile destinations and embedded navigation semantics; introduced the midnight/ivory/cobalt palette, one featured mission surface, a signature Proof Path, more expressive typography, selective grouped surfaces and a matching embedded identity. Retained native controls, contextual AI, secondary research diagnostics and all protocol constraints. These are product design decisions, not changes to the infrastructure.
 
-**Open validation:** the actual frozen core repository and platform implementations were not inspected when writing this brief. Product references are design inspirations and links for implementation review, not a new pixel-level audit of installed apps. No production UI has been built or tested by this revision. Exact registry mappings, supported enrollment/transport extensions, hardware display geometry, Firebase model availability, accessibility, physical interoperability and measured research results must be verified against the implementation. The proposed research contribution and patentability remain unvalidated. Use synthetic or otherwise authorized non-sensitive exercise data until the security and privacy profile is independently reviewed.
+**Open validation:** the actual frozen core repository and platform implementations were not inspected when writing this brief. Product references are design inspirations and links for implementation review, not a new pixel-level audit of installed apps. No production UI has been built or tested by this revision. Exact registry mappings, supported enrollment/transport extensions, hardware display geometry, accessibility, physical interoperability and measured research results must be verified against the implementation. The proposed research contribution and patentability remain unvalidated. Use synthetic or otherwise authorized non-sensitive exercise data until the security and privacy profile is independently reviewed.
