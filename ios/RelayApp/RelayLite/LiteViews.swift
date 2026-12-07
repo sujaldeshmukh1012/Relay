@@ -29,8 +29,8 @@ struct LiteCloudView: View {
                     Toggle("Sync with the station", isOn: $station.enabled).tint(Theme.signal).padding(.vertical, 6)
                     Hairline()
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Station address").font(.system(size: 13)).foregroundColor(Theme.textSecondary)
-                        TextField("http://192.168.1.20:8787 or the tunnel URL", text: $station.urlText).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).font(.system(size: 15, design: .monospaced))
+                        Text(station.urlText.isEmpty ? (station.discoveredURL.map { "Found on this network: \($0)" } ?? "Station address (searching this Wi-Fi…)") : "Station address (typed)").font(.system(size: 13)).foregroundColor(Theme.textSecondary)
+                        TextField("Automatic on this Wi-Fi, or type an address", text: $station.urlText).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).font(.system(size: 15, design: .monospaced))
                     }.padding(.vertical, 8)
                     Hairline()
                     Toggle("Share my position with the station", isOn: $station.shareLocation).tint(Theme.signal).padding(.vertical, 6)

@@ -33,8 +33,16 @@ public final class HTTPServer: @unchecked Sendable {
     public init(handler: @escaping Handler) { self.handler = handler }
 
     /// `port` 0 picks a free port. Binds all interfaces so phones on the LAN can reach the station directly.
-    public func start(port: UInt16) throws {
+    /// Bonjour type devices browse for (RELAY Lite uses the same constant). TXT keys: `ws` = first 16 hex of the workspace id, `v` = API version.
+    public static let bonjourType = "_relaystation._tcp"
+
+    /// `advertiseWorkspace`: when set, announces the station on the local network so phones find it without typing an address.
+    public func start(port: UInt16, advertiseWorkspace: Data? = nil) throws {
         let l = try NWListener(using: .tcp, on: port == 0 ? .any : NWEndpoint.Port(rawValue: port)!)
+        if let ws = advertiseWorkspace {
+            var txt = NWTXTRecord(); txt["ws"] = String(ws.hexString.prefix(16)); txt["v"] = "1"
+            l.service = NWListener.Service(name: "RELAY Station", type: Self.bonjourType, txtRecord: txt)
+        }
         let ready = DispatchSemaphore(value: 0)
         l.stateUpdateHandler = { [weak self, weak l] st in
             switch st {

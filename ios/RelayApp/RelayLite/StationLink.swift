@@ -1,6 +1,7 @@
 import SwiftUI
 import Foundation
 import CoreLocation
+import Network
 import RelayProtocol
 import RelayKit
 import RelayStore
@@ -22,6 +23,9 @@ final class StationLink: ObservableObject {
     @Published var totalPulled = 0
     @Published var lastError: String?
     @Published var busy = false
+    /// Address found by Bonjour on the local network (same team only). Used when no address is typed.
+    @Published var discoveredURL: String?
+    private var browser: NWBrowser?
 
     private weak var model: AppModel?
     private var timer: Timer?
@@ -37,7 +41,8 @@ final class StationLink: ObservableObject {
     }
 
     var baseURL: URL? {
-        let t = urlText.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let typed = urlText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let t = (typed.isEmpty ? (discoveredURL ?? "") : typed).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         guard let u = URL(string: t), let s = u.scheme, s == "http" || s == "https", u.host != nil else { return nil }
         return u
     }
@@ -45,14 +50,49 @@ final class StationLink: ObservableObject {
 
     func start(_ m: AppModel) {
         model = m
+        discover()
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 8, repeats: true) { [weak self] _ in self?.syncNow() }
         syncNow()
     }
 
+    /// Browses for `_relaystation._tcp`, keeps only stations whose TXT `ws` matches this phone's workspace, resolves an IPv4 address.
+    func discover() {
+        guard browser == nil else { return }
+        let b = NWBrowser(for: .bonjourWithTXTRecord(type: "_relaystation._tcp", domain: nil), using: .tcp)
+        b.browseResultsChangedHandler = { [weak self] results, _ in
+            guard let self, let ws = self.model?.node?.trust?.workspaceID.hex.prefix(16) else { return }
+            for r in results {
+                guard case .bonjour(let txt) = r.metadata, txt["ws"] == String(ws) else { continue }
+                self.resolve(r.endpoint)
+                return
+            }
+            DispatchQueue.main.async { self.discoveredURL = nil }
+        }
+        b.start(queue: .main)
+        browser = b
+    }
+
+    private func resolve(_ endpoint: NWEndpoint) {
+        let params = NWParameters.tcp
+        (params.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options)?.version = .v4
+        let c = NWConnection(to: endpoint, using: params)
+        c.stateUpdateHandler = { [weak self, weak c] st in
+            guard let c else { return }
+            if case .ready = st {
+                if case .hostPort(let host, let port)? = c.currentPath?.remoteEndpoint {
+                    var h = "\(host)"; if let pct = h.firstIndex(of: "%") { h = String(h[..<pct]) }
+                    DispatchQueue.main.async { self?.discoveredURL = "http://\(h):\(port.rawValue)"; self?.syncNow() }
+                }
+                c.cancel()
+            } else if case .failed = st { c.cancel() }
+        }
+        c.start(queue: .global())
+    }
+
     func syncNow() {
         guard enabled, configured, !busy else {
-            if !enabled { status = "Station link is off"; detail = "" } else if !configured { status = "No station set"; detail = "Enter the station address from its Connect window." }
+            if !enabled { status = "Station link is off"; detail = "" } else if !configured { status = "Looking for a station"; detail = "Open RELAY Station on a Mac on this Wi-Fi, or type its address below." }
             return
         }
         Task { await run() }

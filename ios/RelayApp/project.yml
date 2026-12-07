@@ -97,6 +97,8 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: RELAY Lite connects to your RELAY Station on the local network.
+        NSBonjourServices:
+          - _relaystation._tcp
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false

@@ -39,7 +39,7 @@ final class StationModel: ObservableObject {
             let api = StationAPI(engine: e)
             let s = HTTPServer { api.handle($0) }
             s.onState = { [weak self] st in DispatchQueue.main.async { self?.listenStatus = st } }
-            do { try s.start(port: 8787) } catch { try s.start(port: 0) }   // fall back to a free port if 8787 is taken
+            do { try s.start(port: 8787, advertiseWorkspace: e.workspaceID) } catch { try s.start(port: 0, advertiseWorkspace: e.workspaceID) }   // fall back to a free port if 8787 is taken
             server = s; port = s.port
             tunnelProc.onState = { [weak self] st in DispatchQueue.main.async { self?.tunnel = st } }
             tunnelProc.start(localPort: s.port)         // Cloudflare runs by default; the station also works without it

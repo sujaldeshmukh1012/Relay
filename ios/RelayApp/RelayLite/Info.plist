@@ -27,6 +27,10 @@
 	</dict>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>RELAY Lite uses Bluetooth to pass messages to nearby team devices. No data leaves the local link unless you enable the cloud relay.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_relaystation._tcp</string>
+	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>RELAY Lite connects to your RELAY Station on the local network.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

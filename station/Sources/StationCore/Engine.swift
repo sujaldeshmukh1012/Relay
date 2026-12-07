@@ -14,6 +14,7 @@ public struct RecordRow: Identifiable, Sendable {
     public let via: String, remote: String, summary: String
     public let lat: Double?, lon: Double?, acc: Double?
     public var typeName: String { MessageType(rawValue: UInt16(type)).map { "\($0)" } ?? "type \(type)" }
+    public var originHex: String { origin.hexString }
 }
 
 public struct TelemetryRow: Identifiable, Sendable {
@@ -21,11 +22,15 @@ public struct TelemetryRow: Identifiable, Sendable {
     public let seq: Int64, device: Data, receivedMs: Int64, reportedMs: Int64
     public let platform: String, remote: String, raw: String
     public let lat: Double?, lon: Double?, acc: Double?, alt: Double?, fixMs: Int64?, battery: Int?
+    public var deviceHex: String { device.hexString }
+    public var batterySort: Int { battery ?? -1 }
+    public var latSort: Double { lat ?? -999 }
 }
 
 public struct LogRow: Identifiable, Sendable {
     public var id: Int64 { seq }
     public let seq: Int64, atMs: Int64, via: String, remote: String, objectID: Data?, result: String, code: Int?, detail: String, bytes: Int
+    public var codeSort: Int { code ?? 0 }
 }
 
 public struct ApiLogRow: Identifiable, Sendable {
@@ -44,6 +49,13 @@ public struct NodeRow: Identifiable, Sendable {
     public let lastSeenMs: Int64?, lastSource: String
     public let lat: Double?, lon: Double?, acc: Double?, fixMs: Int64?, battery: Int?
     public let records: Int, telemetryReports: Int
+    // Sort keys (tables need Comparable, non-optional values; missing data sorts first/lowest).
+    public var trustName: String { trust.rawValue }
+    public var seenSort: Int64 { lastSeenMs ?? 0 }
+    public var latSort: Double { lat ?? -999 }
+    public var lonSort: Double { lon ?? -999 }
+    public var accSort: Double { acc ?? -1 }
+    public var batterySort: Int { battery ?? -1 }
 }
 
 public struct MapPoint: Identifiable, Sendable {
