@@ -48,10 +48,11 @@ else
   skip "RELAY Command" "run npm install in dashboard first"
 fi
 
-if [ -x "$ROOT/android/gradlew" ]; then
-  run "Android tests" "$ROOT/android" ./gradlew test
+# Android is opt-in: it needs the Android SDK and downloads Gradle/dependencies. Run with RELAY_VERIFY_ANDROID=1.
+if [ "${RELAY_VERIFY_ANDROID:-0}" = 1 ] && [ -x "$ROOT/android/gradlew" ]; then
+  run "Android tests" "$ROOT/android" ./gradlew testDebugUnitTest
 else
-  skip "Android tests" "Android project is not implemented yet"
+  skip "Android tests" "opt-in (set RELAY_VERIFY_ANDROID=1; needs the Android SDK)"
 fi
 
 if command -v npm >/dev/null 2>&1 && [ -d "$ROOT/shared/node_modules" ]; then
