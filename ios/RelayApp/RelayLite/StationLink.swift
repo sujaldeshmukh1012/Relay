@@ -31,6 +31,7 @@ final class StationLink: ObservableObject {
     private var timer: Timer?
     private var lastReportTry = Date.distantPast
     private var pushedIDs: Set<String>
+    private var rejectedForGood = Set<String>()
 
     init() {
         let d = UserDefaults.standard
@@ -50,6 +51,7 @@ final class StationLink: ObservableObject {
 
     func start(_ m: AppModel) {
         model = m
+        if shareLocation { m.telemetry.enableLocation() }
         discover()
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 8, repeats: true) { [weak self] _ in self?.syncNow() }
@@ -88,6 +90,18 @@ final class StationLink: ObservableObject {
             } else if case .failed = st { c.cancel() }
         }
         c.start(queue: .global())
+    }
+
+    /// Plain-language state of position sharing, shown on the Station screen.
+    func positionStatus(_ t: DeviceTelemetry) -> String {
+        guard shareLocation else { return "not shared (switch is off)" }
+        switch t.locationAuth {
+        case .notDetermined: return "waiting for your permission"
+        case .denied, .restricted: return "blocked: allow Location for RELAY Lite in iOS Settings"
+        default:
+            if let l = t.location, l.horizontalAccuracy >= 0 { return "sharing, accuracy ±\(Int(l.horizontalAccuracy)) m" }
+            return "waiting for a GPS fix (try near a window or outdoors)"
+        }
     }
 
     func syncNow() {
@@ -157,7 +171,9 @@ final class StationLink: ObservableObject {
 
     /// Team updates first (the station must know this phone's enrollment before it can verify its messages), then messages.
     private func push(_ node: RelayNode) async throws {
-        let infos = node.store.infos().filter { ($0.type == MessageType.message.rawValue || $0.type == MessageType.workspaceUpdate.rawValue) && !pushedIDs.contains($0.id.hex) }
+        let ws = node.trust?.workspaceID
+        // Only this team's objects: leftovers from an old demo workspace would be rejected (1103) on every cycle.
+        let infos = node.store.infos().filter { ($0.type == MessageType.message.rawValue || $0.type == MessageType.workspaceUpdate.rawValue) && $0.workspace == ws && !pushedIDs.contains($0.id.hex) && !rejectedForGood.contains($0.id.hex) }
             .sorted { ($0.type == MessageType.workspaceUpdate.rawValue ? 0 : 1) < ($1.type == MessageType.workspaceUpdate.rawValue ? 0 : 1) }
         var sent = 0
         for batch in stride(from: 0, to: infos.count, by: 32).map({ Array(infos[$0..<min($0 + 32, infos.count)]) }) {
@@ -168,7 +184,9 @@ final class StationLink: ObservableObject {
             for (i, res) in results.enumerated() where i < batch.count {
                 let s = res["status"] as? String
                 if s == "stored" || s == "duplicate" { pushedIDs.insert(batch[i].id.hex); if s == "stored" { sent += 1 } }
-                // "rejected" stays unsent so a later enrollment can fix it; the reason is visible in the station's ingest log.
+                // A rejection that can never succeed (wrong team, bad signature/format) is not retried; others (e.g. unknown signer) are,
+                // since a later enrollment can fix them. The reason is in the station's ingest log either way.
+                if s == "rejected", let code = res["code"] as? Int, [1002, 1101, 1103, 1201, 1205].contains(code) { rejectedForGood.insert(batch[i].id.hex) }
             }
         }
         UserDefaults.standard.set(Array(pushedIDs), forKey: "lite.station.pushed")
@@ -203,6 +221,7 @@ final class StationLink: ObservableObject {
         guard Date().timeIntervalSince(lastReportTry) >= 30 else { return }
         lastReportTry = Date()
         let t = m.telemetry
+        if shareLocation { await MainActor.run { t.enableLocation() } }   // idempotent: asks permission once, then keeps GPS running
         var o: [String: Any] = ["v": 1, "ts": Int(Date().timeIntervalSince1970 * 1000), "platform": "ios", "app": "RELAY Lite", "location": NSNull()]
         if t.batteryLevel >= 0 { o["battery"] = Int((t.batteryLevel * 100).rounded()) }
         if shareLocation, let l = t.location, l.horizontalAccuracy >= 0 {

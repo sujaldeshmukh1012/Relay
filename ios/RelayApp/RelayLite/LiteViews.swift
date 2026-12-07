@@ -34,6 +34,7 @@ struct LiteCloudView: View {
                     }.padding(.vertical, 8)
                     Hairline()
                     Toggle("Share my position with the station", isOn: $station.shareLocation).tint(Theme.signal).padding(.vertical, 6)
+                    Hairline(); KV(key: "Position", value: station.positionStatus(model.telemetry), tint: station.shareLocation && model.telemetry.location == nil ? Theme.attention : nil)
                     Hairline(); KV(key: "Last sent", value: station.lastPush.map { Friendly.ago($0, now: now) } ?? "never")
                     Hairline(); KV(key: "Last checked", value: station.lastPull.map { Friendly.ago($0, now: now) } ?? "never")
                     Hairline(); KV(key: "Last report", value: station.lastReport.map { Friendly.ago($0, now: now) } ?? "never")

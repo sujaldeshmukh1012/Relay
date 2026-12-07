@@ -51,6 +51,17 @@ public struct RL1 {
     }
 }
 
+extension RL1 {
+    /// Phones append the sender's position to alerts and broadcasts as a text line: `Location: 37.77490, -122.41940`.
+    /// Returned only for plausible coordinates (never plot impossible values).
+    public static func embeddedLocation(in text: String) -> (lat: Double, lon: Double)? {
+        guard let r = text.range(of: "Location:\\s*-?[0-9]+(\\.[0-9]+)?,\\s*-?[0-9]+(\\.[0-9]+)?", options: .regularExpression) else { return nil }
+        let nums = text[r].dropFirst("Location:".count).split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard nums.count == 2, let la = Double(nums[0]), let lo = Double(nums[1]), abs(la) <= 90, abs(lo) <= 180, !(la == 0 && lo == 0) else { return nil }
+        return (la, lo)
+    }
+}
+
 public func isoUTC(_ ms: Int64) -> String {
     let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; f.timeZone = TimeZone(identifier: "UTC")
     return f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000))

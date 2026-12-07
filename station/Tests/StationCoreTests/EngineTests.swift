@@ -228,3 +228,35 @@ final class ImportTests: XCTestCase {
         XCTAssertNoThrow(try engine.enroll(coseKeyHex: id2.coseKey.encoded.hexString))
     }
 }
+
+final class TextLocationTests: XCTestCase {
+    func testParsesLocationLineAppendedByPhones() {
+        let p = RL1.embeddedLocation(in: "Please run\nLocation: 37.77490, -122.41940")
+        XCTAssertEqual(p?.lat, 37.77490); XCTAssertEqual(p?.lon, -122.41940)
+        XCTAssertEqual(RL1.embeddedLocation(in: "Location:43,-79")?.lat, 43)
+        XCTAssertNil(RL1.embeddedLocation(in: "Location: 200, 10"), "impossible latitude")
+        XCTAssertNil(RL1.embeddedLocation(in: "Location: 0, 0"), "0,0 is a missing fix, not a place")
+        XCTAssertNil(RL1.embeddedLocation(in: "no position here"))
+    }
+
+    func testAlertWithTextLocationReachesTheMapAndOldRowsAreBackfilled() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("station-loc-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let engine = try StationEngine.open(dir: dir)
+        let id = DeviceIdentity.generate()
+        let blob = try ProvisioningBlob(encoded: Data(hexString: try engine.enroll(coseKeyHex: id.coseKey.encoded.hexString))!)
+        let cose = try COSE.parse(blob.credentialCOSE)
+        let node = RelayNode(identity: id, store: try ObjectStore(path: dir.appendingPathComponent("c.db").path))
+        try node.provision(workspaceID: blob.workspaceID, authorityKeys: [blob.authorityKey], credentialRecord: SignedObject.record(objectID: Hash.sha256(cose.payload), cose: cose.encoded), currentEpoch: blob.workspaceEpoch)
+        let alert = try node.createMessage("RL1|A|1796615925|Hello\nLocation: 37.77490, -122.41940").transferRecord
+        engine.ingest(records: [alert], via: "http", remote: "test")
+        XCTAssertEqual(engine.mapPoints().filter { $0.kind == .helpRequest }.count, 1)
+
+        // Simulate a row stored by an older build (no coordinates), then reopen: the backfill must recover it.
+        _ = try engine.db.exec("UPDATE feed SET lat=NULL, lon=NULL")
+        XCTAssertEqual(engine.mapPoints().filter { $0.kind == .helpRequest }.count, 0)
+        let reopened = try StationEngine.open(dir: dir)
+        let pts = reopened.mapPoints().filter { $0.kind == .helpRequest }
+        XCTAssertEqual(pts.count, 1); XCTAssertEqual(pts[0].lat, 37.77490)
+    }
+}

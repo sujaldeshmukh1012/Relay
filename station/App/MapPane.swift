@@ -46,7 +46,7 @@ struct MapPane: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
                     Picker("", selection: $style) { Text("Map").tag(0); Text("Imagery").tag(1) }.pickerStyle(.segmented).labelsHidden().frame(width: 140)
-                    Toggle("Nodes", isOn: $showNodes); Toggle("Help requests", isOn: $showHelp); Toggle("Accuracy", isOn: $showAccuracy)
+                    Toggle("Nodes", isOn: $showNodes); Toggle("Messages", isOn: $showHelp); Toggle("Accuracy", isOn: $showAccuracy)
                     Button("Fit") { fit() }
                 }.toggleStyle(.checkbox).controlSize(.small)
                 legend
@@ -60,7 +60,7 @@ struct MapPane: View {
         let nodes = model.snapshot.nodes
         return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) { Circle().fill(Style.node).frame(width: 8, height: 8); Text("node: latest authenticated telemetry fix").font(Style.monoSmall) }
-            HStack(spacing: 6) { Rectangle().fill(Style.incident).frame(width: 7, height: 7).rotationEffect(.degrees(45)); Text("help request: coordinates inside a signed record").font(Style.monoSmall) }
+            HStack(spacing: 6) { Rectangle().fill(Style.incident).frame(width: 7, height: 7).rotationEffect(.degrees(45)); Text("signed message or help request that carries coordinates").font(Style.monoSmall) }
             Text("\(nodes.filter { $0.lat != nil }.count) of \(nodes.count) nodes have a position").font(Style.monoSmall).foregroundStyle(.secondary)
         }
     }

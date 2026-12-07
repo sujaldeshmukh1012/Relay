@@ -130,7 +130,18 @@ public final class StationEngine: @unchecked Sendable {
         }
         let db = try Database(path: dir.appendingPathComponent("station.db").path)
         for ddl in schemaStatements { try db.exec(ddl) }
-        return StationEngine(dir: dir, node: node, authority: authority, workspaceID: workspace, db: db)
+        let engine = StationEngine(dir: dir, node: node, authority: authority, workspaceID: workspace, db: db)
+        engine.backfillLocations()
+        return engine
+    }
+
+    /// Records stored before the text-position parser existed: derive their coordinates from the stored content.
+    func backfillLocations() {
+        let rows = (try? db.query("SELECT seq, summary FROM feed WHERE lat IS NULL AND type=768 AND summary LIKE '%Location:%'")) ?? []
+        for r in rows {
+            guard let seq = r[0].int, let text = r[1].text, let p = RL1.embeddedLocation(in: text) else { continue }
+            _ = try? db.exec("UPDATE feed SET lat=?, lon=? WHERE seq=?", [.double(p.lat), .double(p.lon), .int(seq)])
+        }
     }
 
     public var stationID: Data { authority.deviceID }
@@ -175,6 +186,7 @@ public final class StationEngine: @unchecked Sendable {
             if let body = (try? MessagePayload(payload: obj.payload))?.body {
                 summary = body
                 if let m = RL1.parse(body), let h = m.help { lat = h.lat; lon = h.lon; acc = h.acc }
+                if lat == nil, let p = RL1.embeddedLocation(in: body) { lat = p.lat; lon = p.lon }   // position typed into the text by the phone
             }
         case .workspaceUpdate:
             if let u = try? WorkspaceUpdatePayload(payload: obj.payload) { summary = "\(u.updateType) subject \(u.subjectID.hexString.prefix(8)) roles 0x\(String(u.roles, radix: 16))" }
