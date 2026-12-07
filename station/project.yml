@@ -1,0 +1,43 @@
+name: RelayStation
+options:
+  bundleIdPrefix: org.relay.reference
+  deploymentTarget:
+    macOS: "14.0"
+packages:
+  RelayStationPkg:
+    path: .
+targets:
+  RelayStation:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+    dependencies:
+      - package: RelayStationPkg
+        product: StationCore
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleName: RELAY Station
+        CFBundleDisplayName: RELAY Station
+        LSMinimumSystemVersion: "14.0"
+        NSLocalNetworkUsageDescription: RELAY Station accepts connections from RELAY devices on your network.
+        NSHumanReadableCopyright: RELAY research station
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.relay.reference.RelayStation
+        PRODUCT_NAME: RELAY Station
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: NO
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+schemes:
+  RelayStation:
+    build:
+      targets:
+        RelayStation: all
+    run:
+      config: Debug

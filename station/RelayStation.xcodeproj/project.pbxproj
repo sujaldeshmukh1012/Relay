@@ -1,0 +1,368 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1852F3BABF2AF6A50AC1E783 /* StationApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF514975F9766AFF8CA57BB0 /* StationApp.swift */; };
+		2FD561C6C6F386B8E4B84AE2 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0FBADDFA7262A4EF3D1E31F /* DashboardView.swift */; };
+		712D1F1DE429ACA6D227EC4E /* TablesPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3059F8DBF00CB43C4331B48 /* TablesPane.swift */; };
+		878A11D58FB87EBFA49388A8 /* Sheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 412FC04FA1DAD81582CCD99E /* Sheets.swift */; };
+		AE0379039BCF7D4E87E7795E /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B65C018BC50686126C1F269 /* Style.swift */; };
+		C954BFBEDC89DDDEADB36BBF /* StationModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1097A838B078679EB5CE9540 /* StationModel.swift */; };
+		D5B98F64856D36AFCA10B1BF /* StationCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7DF560AD4A157C8CAAB25018 /* StationCore */; };
+		DB7E7C0753C4584026E39FE5 /* InspectorPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD4E85AD022162AF19CF1457 /* InspectorPane.swift */; };
+		E0F08AF3CA6701A294F7312F /* MapPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBF3A8B4FC2D6C08842D30ED /* MapPane.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		1097A838B078679EB5CE9540 /* StationModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationModel.swift; sourceTree = "<group>"; };
+		10A1FE744977181556FFCE02 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		17591D067238127CA7A8C146 /* RelayStation.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RelayStation.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		412FC04FA1DAD81582CCD99E /* Sheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sheets.swift; sourceTree = "<group>"; };
+		5B65C018BC50686126C1F269 /* Style.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Style.swift; sourceTree = "<group>"; };
+		80A9F29AD690DC49DC9379F9 /* station */ = {isa = PBXFileReference; lastKnownFileType = folder; name = station; path = .; sourceTree = SOURCE_ROOT; };
+		A0FBADDFA7262A4EF3D1E31F /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		AF514975F9766AFF8CA57BB0 /* StationApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationApp.swift; sourceTree = "<group>"; };
+		CBF3A8B4FC2D6C08842D30ED /* MapPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapPane.swift; sourceTree = "<group>"; };
+		D3059F8DBF00CB43C4331B48 /* TablesPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TablesPane.swift; sourceTree = "<group>"; };
+		DD4E85AD022162AF19CF1457 /* InspectorPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectorPane.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A33D36B9A319E0A1EEF2275A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D5B98F64856D36AFCA10B1BF /* StationCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		3790A44C01DAD41CCCBD1A21 = {
+			isa = PBXGroup;
+			children = (
+				A811D407351C80856713F594 /* App */,
+				637950E22BDBFC8FD6E8E658 /* Packages */,
+				C22527AA2C77FB916C1E24ED /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		637950E22BDBFC8FD6E8E658 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				80A9F29AD690DC49DC9379F9 /* station */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		A811D407351C80856713F594 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				A0FBADDFA7262A4EF3D1E31F /* DashboardView.swift */,
+				10A1FE744977181556FFCE02 /* Info.plist */,
+				DD4E85AD022162AF19CF1457 /* InspectorPane.swift */,
+				CBF3A8B4FC2D6C08842D30ED /* MapPane.swift */,
+				412FC04FA1DAD81582CCD99E /* Sheets.swift */,
+				AF514975F9766AFF8CA57BB0 /* StationApp.swift */,
+				1097A838B078679EB5CE9540 /* StationModel.swift */,
+				5B65C018BC50686126C1F269 /* Style.swift */,
+				D3059F8DBF00CB43C4331B48 /* TablesPane.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		C22527AA2C77FB916C1E24ED /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				17591D067238127CA7A8C146 /* RelayStation.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		64864C36C81106FA07A20B42 /* RelayStation */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FE0C33388364D7044EE11A93 /* Build configuration list for PBXNativeTarget "RelayStation" */;
+			buildPhases = (
+				D81814CF35466F8033CF6482 /* Sources */,
+				A33D36B9A319E0A1EEF2275A /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RelayStation;
+			packageProductDependencies = (
+				7DF560AD4A157C8CAAB25018 /* StationCore */,
+			);
+			productName = RelayStation;
+			productReference = 17591D067238127CA7A8C146 /* RelayStation.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		7C95D453A35DD1C1200290AC /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					64864C36C81106FA07A20B42 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 8DAED2B9B64B9918557F6E96 /* Build configuration list for PBXProject "RelayStation" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 3790A44C01DAD41CCCBD1A21;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				FCD0F30BF680C8C9D8D142DF /* XCLocalSwiftPackageReference "." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = C22527AA2C77FB916C1E24ED /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				64864C36C81106FA07A20B42 /* RelayStation */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D81814CF35466F8033CF6482 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2FD561C6C6F386B8E4B84AE2 /* DashboardView.swift in Sources */,
+				DB7E7C0753C4584026E39FE5 /* InspectorPane.swift in Sources */,
+				E0F08AF3CA6701A294F7312F /* MapPane.swift in Sources */,
+				878A11D58FB87EBFA49388A8 /* Sheets.swift in Sources */,
+				1852F3BABF2AF6A50AC1E783 /* StationApp.swift in Sources */,
+				C954BFBEDC89DDDEADB36BBF /* StationModel.swift in Sources */,
+				AE0379039BCF7D4E87E7795E /* Style.swift in Sources */,
+				712D1F1DE429ACA6D227EC4E /* TablesPane.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		485F1FCE1C8AAAC4F512FD76 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.relay.reference.RelayStation;
+				PRODUCT_NAME = "RELAY Station";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		4CC554E5E269BEC28AC6E801 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		6F2B7BD64D4C16C4CCDD4FAE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		88338354A5661A9A67F61801 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.relay.reference.RelayStation;
+				PRODUCT_NAME = "RELAY Station";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		8DAED2B9B64B9918557F6E96 /* Build configuration list for PBXProject "RelayStation" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6F2B7BD64D4C16C4CCDD4FAE /* Debug */,
+				4CC554E5E269BEC28AC6E801 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FE0C33388364D7044EE11A93 /* Build configuration list for PBXNativeTarget "RelayStation" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				485F1FCE1C8AAAC4F512FD76 /* Debug */,
+				88338354A5661A9A67F61801 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		FCD0F30BF680C8C9D8D142DF /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		7DF560AD4A157C8CAAB25018 /* StationCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StationCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 7C95D453A35DD1C1200290AC /* Project object */;
+}
