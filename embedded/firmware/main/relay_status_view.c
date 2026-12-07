@@ -34,7 +34,8 @@ void relay_status_set_link(bool has_peer, const uint8_t peer_id[32], bool rssi_o
 void relay_status_publish(relay_node *n, uint8_t session_state, bool connected, bool advertising, uint32_t stored, uint32_t rejected) {
   relay_status_t st; memset(&st, 0, sizeof st);
   st.health = n->health; st.session_state = session_state; st.connected = connected; st.advertising = advertising;
-  st.provisioned = n->trust.provisioned; st.stored = stored; st.rejected = rejected; st.objects = (uint32_t)n->store.nidx;
+  st.provisioned = n->trust.provisioned; st.audio_ready = relay_audio_ready();
+  st.stored = stored; st.rejected = rejected; st.objects = (uint32_t)n->store.nidx;
   memcpy(st.device_id8, n->id.id, 8); memcpy(st.ws8, n->trust.ws, 8); memcpy(st.auth8, n->trust.auth_id, 8);
   st.policy_epoch = n->trust.policy_epoch;
   for (int i = 0; i < RELAY_MAX_MEMBERS; i++) {
@@ -43,7 +44,8 @@ void relay_status_publish(relay_node *n, uint8_t session_state, bool connected, 
     if (st.n_members <= RELAY_UI_MAX_MEMBERS) { memcpy(st.members[st.n_members - 1].id4, n->trust.mem[i].id, 4); st.members[st.n_members - 1].roles = n->trust.mem[i].roles; }
   }
   if (st.n_members > RELAY_UI_MAX_MEMBERS) st.n_members = st.n_members;   /* count stays true; list is capped */
-  st.log_used = n->store.wp; st.log_cap = n->store.dev.capacity;
+  st.log_used = n->store.wp; st.log_cap = n->store.dev.capacity; st.compactions = n->store.compactions;
+  st.compacted_from = n->store.last_compacted_from; st.compacted_to = n->store.last_compacted_to;
   const relay_obj_info *list[RELAY_STORE_MAX_OBJECTS]; size_t k = relay_store_list(&n->store, list, RELAY_STORE_MAX_OBJECTS);
   for (size_t i = 0; i < k; i++) {
     switch (list[i]->type) {

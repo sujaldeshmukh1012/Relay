@@ -20,6 +20,11 @@ typedef struct relay_logdev {
   uint32_t capacity; void *u;
   uint32_t sector;   /* 0: byte-granular device (host file). >0: NOR-flash-like; torn bytes can't be reprogrammed, so recovery resyncs at
                         sector boundaries and trim() returns the next sector boundary after erasing everything beyond it */
+  /* Optional atomic replacement support. begin returns an erased inactive device while the current device remains readable.
+   * commit atomically selects dst only after its complete compacted log is durable. A reset before commit keeps the old device. */
+  int (*compact_begin)(void *u, struct relay_logdev *dst);
+  int (*compact_commit)(void *u, struct relay_logdev *dst);
+  void (*compact_abort)(void *u, struct relay_logdev *dst);
 } relay_logdev;
 
 enum { RELAY_OS_INCOMPLETE = 11 /* local: retained, origin key/dependency unknown, never forwarded or evaluated */, RELAY_OS_STORED = 0, RELAY_OS_QUEUED = 2, RELAY_OS_RELAY_ACKED = 5, RELAY_OS_DEST_ACKED = 7, RELAY_OS_EXPIRED = 8, RELAY_OS_QUARANTINED = 10 };
@@ -35,6 +40,7 @@ typedef struct {
   relay_kvent kv[RELAY_STORE_MAX_KV];
   struct { bool active; uint8_t tid[16], oid[32]; uint32_t total; relay_chunk ch[RELAY_STORE_MAX_CHUNKS]; uint8_t nch; } part;
   bool faulted; uint32_t recovered_discarded;                                     /* bytes of uncommitted tail dropped at open */
+  uint32_t compactions, last_compacted_from, last_compacted_to;
 } relay_store;
 
 typedef struct { uint8_t oid[32], origin[32]; uint16_t type; uint8_t priority; uint64_t seq; bool protected_; const uint8_t *deps; uint8_t ndeps; } relay_obj_meta;
@@ -48,6 +54,9 @@ int  relay_store_seq_check(const relay_store *s, const uint8_t origin[32], uint6
 size_t relay_store_list(const relay_store *s, const relay_obj_info **out, size_t cap);   /* ascending oid (inventory order) */
 int  relay_store_set_state(relay_store *s, const uint8_t oid[32], uint8_t state);
 int  relay_store_evict_one(relay_store *s, uint8_t evicted[32]);                 /* only unprotected, expired/dest-acked/general messages */
+/* Copy only current KV values, live objects/states and the recoverable partial transfer to an inactive log, then atomically select it.
+ * Power loss before compact_commit leaves the old log active. Returns RELAY_L_STATE when the device has no replacement support. */
+int  relay_store_compact(relay_store *s);
 /* partial transfers (checkpoint each validated fragment before it counts as durable) */
 int  relay_store_partial_put(relay_store *s, const uint8_t tid[16], const uint8_t oid[32], uint32_t total, uint32_t off, const uint8_t *d, size_t n);
 uint32_t relay_store_partial_offset(const relay_store *s, const uint8_t oid[32]);     /* contiguous durable offset, 0 if none */

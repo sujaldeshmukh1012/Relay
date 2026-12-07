@@ -61,6 +61,62 @@ static void idx_remove(relay_store *s, const uint8_t oid[32]) {
 }
 const relay_obj_info *relay_store_find(const relay_store *s, const uint8_t oid[32]) { bool f; int p = idx_pos(s, oid, &f); return f ? &s->idx[p] : NULL; }
 
+/* Compacting is deliberately implemented in the store rather than the flash driver: the store knows which records are live.
+ * Scratch is static because the entire embedded core is single-threaded by contract. */
+int relay_store_compact(relay_store *s) {
+  static relay_store dst;
+  static uint8_t objpay[MAXPAY], idxpay[MAXPAY], kvbuf[RELAY_KV_VALMAX], partbuf[RELAY_MAX_OBJECT_RECORD];
+  relay_logdev nd; memset(&nd, 0, sizeof nd);
+  if (!s || !s->dev.compact_begin || !s->dev.compact_commit) return RELAY_L_STATE;
+  uint32_t old_wp = s->wp, old_count = s->compactions;
+  int rc = s->dev.compact_begin(s->dev.u, &nd); if (rc) return rc;
+  memset(&dst, 0, sizeof dst); dst.dev = nd;
+
+  /* Latest committed value for each KV key. */
+  for (int i = 0; i < RELAY_STORE_MAX_KV; i++) if (s->kv[i].used) {
+    size_t n = 0; rc = relay_kv_get(s, s->kv[i].key, kvbuf, sizeof kvbuf, &n);
+    if (rc || (rc = relay_kv_set(&dst, s->kv[i].key, kvbuf, n)) != 0) goto fail;
+  }
+
+  /* Copy the original object DATA+INDEX transaction so dependency bytes are preserved, then append the current state. */
+  for (int i = 0; i < s->nidx; i++) {
+    const relay_obj_info *e = &s->idx[i]; uint8_t k1, k2; uint32_t tx1, tx2, n1, n2, end1, end2;
+    if (!rec_read(s, e->off, &k1, &tx1, objpay, &n1, &end1) || k1 != K_OBJ || n1 < 32 || memcmp(objpay, e->oid, 32) ||
+        !rec_read(s, end1, &k2, &tx2, idxpay, &n2, &end2) || k2 != K_IDX || tx2 != tx1 || n2 < IDX_FIXED || memcmp(idxpay, e->oid, 32)) {
+      rc = RELAY_L_FAULT; goto fail;
+    }
+    uint32_t txn = ++dst.txn, doff = dst.wp;
+    if ((rc = rec_write(&dst, K_OBJ, txn, objpay, n1, NULL, 0)) != 0 ||
+        (rc = rec_write(&dst, K_IDX, txn, idxpay, n2, NULL, 0)) != 0 ||
+        (rc = rec_write(&dst, K_COMMIT, txn, e->oid, 32, NULL, 0)) != 0) goto fail;
+    relay_obj_info ne = *e; ne.off = doff; idx_insert(&dst, &ne);
+    if (e->state != idxpay[39] && (rc = relay_store_set_state(&dst, e->oid, e->state)) != 0) goto fail;
+  }
+
+  /* At most one inbound transfer exists. Preserve only its contiguous recoverable prefix. */
+  if (s->part.active) {
+    uint32_t n = 0, total = 0; uint8_t tid[16];
+    rc = relay_store_partial_load(s, s->part.oid, partbuf, sizeof partbuf, &n, &total, tid);
+    if (rc) goto fail;
+    if (n && (rc = relay_store_partial_put(&dst, tid, s->part.oid, total, 0, partbuf, n)) != 0) goto fail;
+  }
+
+  if ((rc = s->dev.compact_commit(s->dev.u, &nd)) != 0) goto fail;
+  dst.compactions = old_count + 1; dst.last_compacted_from = old_wp; dst.last_compacted_to = dst.wp;
+  *s = dst;
+  return 0;
+fail:
+  if (s->dev.compact_abort) s->dev.compact_abort(s->dev.u, &nd);
+  return rc ? rc : RELAY_L_FAULT;
+}
+
+static int ensure_room(relay_store *s, uint32_t need, uint32_t reserve) {
+  if (s->wp + need + reserve <= s->dev.capacity) return 0;
+  int rc = relay_store_compact(s);
+  if (rc == 0 && s->wp + need + reserve <= s->dev.capacity) return 0;
+  return RELAY_E_INSUFFICIENT_STORAGE;
+}
+
 static void part_add(relay_store *s, const uint8_t *pay, uint32_t len, uint32_t loff) {
   if (len < 56) return;
   const uint8_t *tid = pay, *oid = pay + 16;
@@ -130,7 +186,8 @@ int relay_store_evict_one(relay_store *s, uint8_t ev[32]) {
       bool ok = (pass == 0 && e->state == RELAY_OS_EXPIRED) || (pass == 1 && e->state == RELAY_OS_DEST_ACKED) || (pass == 2 && e->type == RELAY_MT_MESSAGE && e->state == RELAY_OS_DEST_ACKED);
       if (!ok) continue;
       memcpy(ev, e->oid, 32); uint8_t k[32]; memcpy(k, e->oid, 32);
-      int rc = rec_write(s, K_DEL, ++s->txn, k, 32, NULL, 0); if (rc) return rc;
+      int rc = ensure_room(s, HDR + al4(32), RESERVE); if (rc) return rc;
+      rc = rec_write(s, K_DEL, ++s->txn, k, 32, NULL, 0); if (rc) return rc;
       idx_remove(s, k); return 0;
     }
   return RELAY_E_INSUFFICIENT_STORAGE;
@@ -140,7 +197,7 @@ int relay_store_commit_object(relay_store *s, const relay_obj_meta *m, const uin
   if (relay_store_find(s, m->oid)) return RELAY_L_DUPLICATE;
   int sc = relay_store_seq_check(s, m->origin, m->seq, m->oid); if (sc == RELAY_E_REPLAY_OR_SEQUENCE_ROLLBACK) return sc;
   uint32_t need = (HDR + al4(32 + (uint32_t)n)) + (HDR + al4(IDX_FIXED + 32u * m->ndeps)) + (HDR + al4(32));
-  if (s->wp + need + RESERVE > s->dev.capacity) return RELAY_E_INSUFFICIENT_STORAGE;
+  if (ensure_room(s, need, RESERVE) != 0) return RELAY_E_INSUFFICIENT_STORAGE;
   if (s->nidx >= RELAY_STORE_MAX_OBJECTS) { uint8_t ev[32]; if (relay_store_evict_one(s, ev)) return RELAY_E_INSUFFICIENT_STORAGE; }
   uint32_t txn = ++s->txn, doff = s->wp; int rc;
   if ((rc = rec_write(s, K_OBJ, txn, m->oid, 32, rec, n)) != 0) return rc;                       /* 1. verified immutable bytes */
@@ -161,14 +218,17 @@ int relay_store_read(relay_store *s, const uint8_t oid[32], uint8_t *buf, size_t
 size_t relay_store_list(const relay_store *s, const relay_obj_info **out, size_t cap) { size_t n = s->nidx < cap ? s->nidx : cap; for (size_t i = 0; i < n; i++) out[i] = &s->idx[i]; return n; }
 int relay_store_set_state(relay_store *s, const uint8_t oid[32], uint8_t st) {
   bool f; int p = idx_pos(s, oid, &f); if (!f) return RELAY_L_NOTFOUND;
-  uint8_t b[33]; memcpy(b, oid, 32); b[32] = st; int rc = rec_write(s, K_STATE, ++s->txn, b, 33, NULL, 0); if (rc) return rc; s->idx[p].state = st; return 0;
+  uint8_t b[33]; memcpy(b, oid, 32); b[32] = st; int rc = ensure_room(s, HDR + al4(33), RESERVE); if (rc) return rc;
+  /* compaction can replace the in-memory store, so resolve the index again. */
+  p = idx_pos(s, oid, &f); if (!f) return RELAY_L_NOTFOUND;
+  rc = rec_write(s, K_STATE, ++s->txn, b, 33, NULL, 0); if (rc) return rc; s->idx[p].state = st; return 0;
 }
 
 int relay_store_partial_put(relay_store *s, const uint8_t tid[16], const uint8_t oid[32], uint32_t total, uint32_t off, const uint8_t *d, size_t n) {
   if (relay_store_find(s, oid)) return RELAY_L_DUPLICATE;
   if (s->part.active && memcmp(s->part.oid, oid, 32)) { relay_store_partial_clear(s, s->part.oid); }
   if (s->part.active && s->part.nch >= RELAY_STORE_MAX_CHUNKS) return RELAY_E_LIMIT_EXCEEDED;
-  if (s->wp + HDR + al4(56 + (uint32_t)n) + RESERVE > s->dev.capacity) return RELAY_E_INSUFFICIENT_STORAGE;
+  if (ensure_room(s, HDR + al4(56 + (uint32_t)n), RESERVE) != 0) return RELAY_E_INSUFFICIENT_STORAGE;
   uint8_t h[56]; memcpy(h, tid, 16); memcpy(h + 16, oid, 32); w32(h + 48, total); w32(h + 52, off);
   uint32_t loff = s->wp; int rc = rec_write(s, K_PART, ++s->txn, h, 56, d, n); if (rc) return rc;
   uint8_t full[56]; memcpy(full, h, 56); part_add(s, full, 56 + (uint32_t)n, loff); return 0;
@@ -188,11 +248,13 @@ int relay_store_partial_load(relay_store *s, const uint8_t oid[32], uint8_t *buf
 }
 int relay_store_partial_clear(relay_store *s, const uint8_t oid[32]) {
   if (!s->part.active || memcmp(s->part.oid, oid, 32)) return 0;
-  int rc = rec_write(s, K_PART_DEL, ++s->txn, oid, 32, NULL, 0); if (rc) return rc; memset(&s->part, 0, sizeof s->part); return 0;
+  int rc = ensure_room(s, HDR + al4(32), RESERVE); if (rc) return rc;
+  rc = rec_write(s, K_PART_DEL, ++s->txn, oid, 32, NULL, 0); if (rc) return rc; memset(&s->part, 0, sizeof s->part); return 0;
 }
 
 int relay_kv_set(relay_store *s, const char *key, const uint8_t *v, size_t n) {
   size_t kl = strlen(key); if (kl == 0 || kl >= RELAY_KV_KEYLEN || n > RELAY_KV_VALMAX) return RELAY_E_LIMIT_EXCEEDED;
+  if (ensure_room(s, HDR + al4((uint32_t)(1 + kl + n)), 0) != 0) return RELAY_E_INSUFFICIENT_STORAGE;
   uint8_t h[1 + RELAY_KV_KEYLEN]; h[0] = (uint8_t)kl; memcpy(h + 1, key, kl);
   uint32_t loff = s->wp; int rc = rec_write(s, K_KV, ++s->txn, h, 1 + kl, v, n); if (rc) return rc;
   { uint8_t pay[1 + RELAY_KV_KEYLEN + RELAY_KV_VALMAX]; memcpy(pay, h, 1 + kl); memcpy(pay + 1 + kl, v, n); kv_note(s, pay, (uint32_t)(1 + kl + n), loff + HDR); }

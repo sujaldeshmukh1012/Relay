@@ -35,7 +35,7 @@
 #define C_DANGER 0xB2263A
 #define C_INFO 0x46536A
 
-enum { SCR_HOME, SCR_MISSIONS, SCR_LINK, SCR_DEVICE, SCR_WORKSPACE, SCR_MESSAGES, SCR_MENU, SCR_SENT };
+enum { SCR_HOME, SCR_MISSIONS, SCR_LINK, SCR_DEVICE, SCR_WORKSPACE, SCR_MESSAGES, SCR_MENU, SCR_SENT, SCR_VOICE, SCR_COMPOSE };
 static int s_scr = SCR_HOME;
 static relay_status_t s_prev; static bool s_have_prev; static int s_prev_scr = -1; static int64_t s_last_render_us;
 static lv_obj_t *s_root;
@@ -86,6 +86,10 @@ static void fmt_dur(char *o, size_t n, uint32_t s) {
 }
 static void hex8(char *o, const uint8_t *b, int n) { for (int i = 0; i < n; i++) sprintf(o + 2 * i, "%02X", b[i]); }
 static uint32_t uptime_s(void) { return (uint32_t)(esp_timer_get_time() / 1000000); }
+static const char *battery_symbol(uint8_t pct) {
+  return pct >= 85 ? LV_SYMBOL_BATTERY_FULL : pct >= 60 ? LV_SYMBOL_BATTERY_3 :
+         pct >= 35 ? LV_SYMBOL_BATTERY_2 : pct >= 10 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;
+}
 
 /* ---------- builders ---------- */
 static void plain(lv_obj_t *o) {
@@ -165,12 +169,6 @@ static lv_obj_t *body(int top_unused, int bottom_unused) {
   lv_obj_set_style_pad_hor(b, 12, 0); lv_obj_set_style_pad_top(b, 14, 0); lv_obj_set_style_pad_bottom(b, 18, 0);
   lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN); lv_obj_set_style_pad_row(b, 14, 0); lv_obj_set_scroll_dir(b, LV_DIR_VER); s_body = b; return b;
 }
-static void footer(const char *text) {
-  lv_obj_t *f = lv_obj_create(s_root); plain(f); lv_obj_set_size(f, 320, 32);
-  lv_obj_set_style_bg_color(f, lv_color_hex(C_SURFACE), 0); lv_obj_set_style_bg_opa(f, LV_OPA_COVER, 0);
-  lv_obj_set_style_border_width(f, 1, 0); lv_obj_set_style_border_side(f, LV_BORDER_SIDE_TOP, 0); lv_obj_set_style_border_color(f, lv_color_hex(C_DIVIDER), 0);
-  lv_obj_t *l = lv_label_create(f); lv_label_set_text(l, text); lv_obj_set_style_text_font(l, &lv_font_montserrat_12, 0); lv_obj_set_style_text_color(l, lv_color_hex(C_MUTED), 0); lv_obj_align(l, LV_ALIGN_LEFT_MID, 14, 0);
-}
 static void section(lv_obj_t *b, const char *t) { lv_obj_t *l = label(b, t, &lv_font_montserrat_16, C_TEXT); lv_obj_set_style_pad_left(l, 2, 0); }
 static void empty_state(lv_obj_t *b, const char *title, const char *text) {
   lv_obj_t *g = group(b); lv_obj_set_style_pad_all(g, 16, 0); lv_obj_set_style_pad_row(g, 6, 0);
@@ -194,71 +192,64 @@ static void msg_caption(char *o, size_t n, const relay_ui_msg *m) {
 
 /* ---------- screens ---------- */
 /* ---- minimal emergency Home: FIXED layout (only text inside fixed boxes changes), hold-to-send buttons ---- */
-static int s_toast_kind; static int64_t s_toast_until_us;
 static void hold_cb(lv_event_t *e) {
   int kind = (int)(intptr_t)lv_event_get_user_data(e); relay_gatt_post_send(kind);
-  s_toast_kind = kind; s_toast_until_us = esp_timer_get_time() + 2500000; s_have_prev = false;
+  s_have_prev = false;
 }
 static void sleep_cb(lv_event_t *e) { relay_display_sleep(); }
-static lv_obj_t *small_btn(lv_obj_t *row, const char *text, uint32_t bg, uint32_t fg, lv_event_cb_t cb, int target) {
-  lv_obj_t *b = lv_obj_create(row); lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE); lv_obj_set_size(b, 142, 48); lv_obj_set_style_radius(b, 12, 0);
-  lv_obj_set_style_bg_color(b, lv_color_hex(bg), 0); lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0); lv_obj_set_style_border_width(b, 0, 0); lv_obj_set_style_pad_all(b, 0, 0);
-  lv_obj_t *l = lv_label_create(b); lv_label_set_text(l, text); lv_obj_set_style_text_font(l, &lv_font_montserrat_16, 0); lv_obj_set_style_text_color(l, lv_color_hex(fg), 0); lv_obj_center(l);
-  lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, (void *)(intptr_t)target); lv_obj_set_style_bg_opa(b, LV_OPA_70, LV_STATE_PRESSED); return b;
-}
-static void big_btn(lv_obj_t *row, const char *title, const char *hint, uint32_t bg, int kind) {
-  lv_obj_t *b = lv_obj_create(row); lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE); lv_obj_set_size(b, 142, 84); lv_obj_set_style_radius(b, 16, 0);
-  lv_obj_set_style_bg_color(b, lv_color_hex(bg), 0); lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0); lv_obj_set_style_border_width(b, 0, 0); lv_obj_set_style_pad_all(b, 0, 0);
-  bool just = esp_timer_get_time() < s_toast_until_us && s_toast_kind == kind;
-  lv_obj_t *t = lv_label_create(b); lv_label_set_text(t, just ? LV_SYMBOL_OK " SENT" : title); lv_obj_set_style_text_font(t, &lv_font_montserrat_24, 0); lv_obj_set_style_text_color(t, lv_color_white(), 0); lv_obj_align(t, LV_ALIGN_CENTER, 0, -10);
-  lv_obj_t *h = lv_label_create(b); lv_label_set_text(h, just ? "signed and saved" : hint); lv_obj_set_style_text_font(h, &lv_font_montserrat_12, 0); lv_obj_set_style_text_color(h, lv_color_white(), 0); lv_obj_align(h, LV_ALIGN_CENTER, 0, 20);
-  lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(b, hold_cb, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)kind); lv_obj_set_style_bg_opa(b, LV_OPA_70, LV_STATE_PRESSED);
-}
-static void stat_box(lv_obj_t *row, const char *value, const char *lab) {
-  lv_obj_t *t = lv_obj_create(row); lv_obj_remove_flag(t, LV_OBJ_FLAG_SCROLLABLE); lv_obj_set_size(t, 92, 58);
-  lv_obj_set_style_bg_color(t, lv_color_hex(C_SURFACE), 0); lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0); lv_obj_set_style_radius(t, 12, 0);
-  lv_obj_set_style_border_width(t, 1, 0); lv_obj_set_style_border_color(t, lv_color_hex(C_DIVIDER), 0); lv_obj_set_style_pad_all(t, 6, 0);
-  lv_obj_t *v = lv_label_create(t); lv_label_set_text(v, value); lv_obj_set_style_text_font(v, &lv_font_montserrat_20, 0); lv_obj_set_style_text_color(v, lv_color_hex(C_TEXT), 0); lv_obj_align(v, LV_ALIGN_TOP_MID, 0, 0);
-  lv_obj_t *l = lv_label_create(t); lv_label_set_text(l, lab); lv_obj_set_style_text_font(l, &lv_font_montserrat_12, 0); lv_obj_set_style_text_color(l, lv_color_hex(C_TEXT2), 0); lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, 0);
+static lv_obj_t *home_tile(lv_obj_t *row, int w, int h, uint32_t bg, const char *icon, const char *title,
+                           const char *hint, lv_event_cb_t cb, lv_event_code_t event, int target) {
+  lv_obj_t *b = lv_obj_create(row); lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE); lv_obj_set_size(b, w, h);
+  lv_obj_set_style_radius(b, 12, 0); lv_obj_set_style_bg_color(b, lv_color_hex(bg), 0); lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(b, 0, 0); lv_obj_set_style_pad_all(b, 0, 0);
+  if (icon && icon[0]) {
+    lv_obj_t *ic = lv_label_create(b); lv_label_set_text(ic, icon); lv_obj_set_style_text_font(ic, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(ic, lv_color_white(), 0); lv_obj_align(ic, LV_ALIGN_CENTER, 0, hint ? -27 : -17);
+  }
+  lv_obj_t *t = lv_label_create(b); lv_label_set_text(t, title); lv_obj_set_style_text_font(t, &lv_font_montserrat_16, 0);
+  lv_obj_set_style_text_color(t, lv_color_white(), 0); lv_obj_align(t, LV_ALIGN_CENTER, 0, hint ? 7 : 15);
+  if (hint) { lv_obj_t *h2 = lv_label_create(b); lv_label_set_text(h2, hint); lv_obj_set_style_text_font(h2, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(h2, lv_color_hex(bg == 0x1D5A70 ? 0xA7E5F0 : 0xE6D7D9), 0); lv_obj_align(h2, LV_ALIGN_CENTER, 0, 30); }
+  lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(b, cb, event, (void *)(intptr_t)target);
+  lv_obj_set_style_bg_opa(b, LV_OPA_70, LV_STATE_PRESSED); return b;
 }
 static void scr_home(const relay_status_t *s) {
-  char a[16], line[64], v[16]; uint32_t col = C_HERO_MUTED; const char *state;
-  if (s->health == RELAY_IS_FAULTED) { state = "Fault"; col = 0xFF9EAC; } else if (!s->provisioned) { state = "No team"; col = 0xFFD28B; }
-  else if (s->connected) { state = "Sharing"; col = C_HERO_SIGNAL; } else if (s->advertising) state = "Ready"; else { state = "Not visible"; col = 0xFFD28B; }
-  /* compact header: fixed two lines */
-  lv_obj_t *hd = lv_obj_create(s_root); plain(hd); lv_obj_set_width(hd, 320); lv_obj_set_height(hd, LV_SIZE_CONTENT);
-  lv_obj_set_style_bg_color(hd, lv_color_hex(C_HERO), 0); lv_obj_set_style_bg_opa(hd, LV_OPA_COVER, 0); lv_obj_set_style_pad_all(hd, 12, 0); lv_obj_set_flex_flow(hd, LV_FLEX_FLOW_COLUMN); lv_obj_set_style_pad_row(hd, 2, 0);
-  lv_obj_t *top = lv_obj_create(hd); plain(top); lv_obj_set_width(top, LV_PCT(100)); lv_obj_set_height(top, LV_SIZE_CONTENT); lv_obj_set_flex_flow(top, LV_FLEX_FLOW_ROW); lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_t *t1 = lv_label_create(top); lv_label_set_text(t1, "RELAY Beacon"); lv_obj_set_style_text_font(t1, &lv_font_montserrat_16, 0); lv_obj_set_style_text_color(t1, lv_color_white(), 0);
-  lv_obj_t *t2 = lv_label_create(top); lv_label_set_text(t2, state); lv_obj_set_style_text_font(t2, &lv_font_montserrat_16, 0); lv_obj_set_style_text_color(t2, lv_color_hex(col), 0);
-  hex8(a, s->ws8, 2); snprintf(line, sizeof line, s->provisioned ? "Team %s  -  %u items saved" : "Ask your organiser to add this device", a, (unsigned)s->objects);
-  label(hd, line, &lv_font_montserrat_12, C_HERO_MUTED);
-  lv_obj_t *st = lv_obj_create(s_root); plain(st); lv_obj_set_size(st, 320, 3); lv_obj_set_style_bg_color(st, lv_color_hex(C_HERO_SIGNAL), 0); lv_obj_set_style_bg_opa(st, LV_OPA_COVER, 0);
-  lv_obj_t *b = body(0, 0); lv_obj_set_style_pad_top(b, 12, 0); lv_obj_set_style_pad_row(b, 10, 0);
-  /* latest alert: fixed-height card, border turns red when one exists */
-  lv_obj_t *ac = lv_obj_create(b); lv_obj_remove_flag(ac, LV_OBJ_FLAG_SCROLLABLE); lv_obj_set_size(ac, LV_PCT(100), 104);
-  lv_obj_set_style_bg_color(ac, lv_color_hex(C_SURFACE), 0); lv_obj_set_style_bg_opa(ac, LV_OPA_COVER, 0); lv_obj_set_style_radius(ac, 14, 0); lv_obj_set_style_pad_all(ac, 12, 0);
+  const char *network = s->connected ? "NETWORK ACTIVE" : s->advertising ? "READY FOR PHONE" : "NETWORK OFFLINE";
+  uint16_t battery_mv = 0; uint8_t battery_pct = 0; bool has_battery = relay_battery_read(&battery_mv, &battery_pct);
+  bool mic_active = relay_audio_mic_active();
+  lv_obj_set_style_bg_color(s_root, lv_color_hex(0x0D1219), 0);
+  lv_obj_t *b = lv_obj_create(s_root); lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE); lv_obj_set_size(b, 320, 480);
+  lv_obj_set_style_bg_color(b, lv_color_hex(0x0D1219), 0); lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(b, 3, 0); lv_obj_set_style_border_color(b, lv_color_hex(0x4C5563), 0); lv_obj_set_style_radius(b, 16, 0);
+  lv_obj_set_style_pad_all(b, 10, 0); lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN); lv_obj_set_style_pad_row(b, 8, 0);
+  s_body = NULL;
+  lv_obj_t *head = lv_obj_create(b); plain(head); lv_obj_set_size(head, LV_PCT(100), 55);
+  lv_obj_t *brand = lv_label_create(head); lv_label_set_text(brand, "RELAY"); lv_obj_set_style_text_font(brand, &lv_font_montserrat_24, 0); lv_obj_set_style_text_color(brand, lv_color_white(), 0); lv_obj_align(brand, LV_ALIGN_TOP_LEFT, 0, 0);
+  char indicators[56];
+  if (has_battery) snprintf(indicators, sizeof indicators, "%s%s  %u%% %s  %s", mic_active ? LV_SYMBOL_AUDIO : "", mic_active ? " MIC" : "", (unsigned)battery_pct, battery_symbol(battery_pct), LV_SYMBOL_BLUETOOTH);
+  else snprintf(indicators, sizeof indicators, "%s%s  -- %s  %s", mic_active ? LV_SYMBOL_AUDIO : "", mic_active ? " MIC" : "", LV_SYMBOL_BATTERY_EMPTY, LV_SYMBOL_BLUETOOTH);
+  lv_obj_t *radio = lv_label_create(head); lv_label_set_text(radio, indicators); lv_obj_set_style_text_font(radio, &lv_font_montserrat_14, 0);
+  lv_obj_set_style_text_color(radio, lv_color_hex(mic_active ? 0xFF9EAC : C_HERO_SIGNAL), 0); lv_obj_align(radio, LV_ALIGN_TOP_RIGHT, -2, 5);
+  char subtitle[64]; snprintf(subtitle, sizeof subtitle, "BEACON 01  -  %s", network);
+  lv_obj_t *sub = lv_label_create(head); lv_label_set_text(sub, subtitle); lv_obj_set_style_text_font(sub, &lv_font_montserrat_14, 0); lv_obj_set_style_text_color(sub, lv_color_hex(0xCDD1D7), 0); lv_obj_align(sub, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+  lv_obj_t *ac = lv_obj_create(b); lv_obj_remove_flag(ac, LV_OBJ_FLAG_SCROLLABLE); lv_obj_set_size(ac, LV_PCT(100), 112);
+  lv_obj_set_style_bg_color(ac, lv_color_hex(0x432226), 0); lv_obj_set_style_bg_opa(ac, LV_OPA_COVER, 0); lv_obj_set_style_radius(ac, 10, 0); lv_obj_set_style_pad_all(ac, 10, 0); lv_obj_set_style_border_width(ac, 0, 0);
   bool has_alert = s->n_alert && s->n_msgs && s->msgs[0].kind == 'A';
-  lv_obj_set_style_border_width(ac, has_alert ? 2 : 1, 0); lv_obj_set_style_border_color(ac, lv_color_hex(has_alert ? C_DANGER : C_DIVIDER), 0);
-  lv_obj_t *c1 = lv_label_create(ac); lv_label_set_text(c1, has_alert ? (s->msgs[0].official ? "LATEST ALERT (official)" : "LATEST ALERT") : "LATEST ALERT"); lv_obj_set_style_text_font(c1, &lv_font_montserrat_12, 0); lv_obj_set_style_text_color(c1, lv_color_hex(has_alert ? C_DANGER : C_MUTED), 0);
-  lv_obj_t *c2 = lv_label_create(ac); lv_label_set_text(c2, has_alert ? s->msgs[0].text : "No alerts"); lv_obj_set_style_text_font(c2, &lv_font_montserrat_16, 0); lv_obj_set_style_text_color(c2, lv_color_hex(has_alert ? C_TEXT : C_MUTED), 0);
-  lv_label_set_long_mode(c2, LV_LABEL_LONG_DOT); lv_obj_set_width(c2, LV_PCT(100)); lv_obj_set_height(c2, 62); lv_obj_align(c2, LV_ALIGN_TOP_LEFT, 0, 20);
-  /* three small counters */
-  lv_obj_t *r1 = lv_obj_create(b); plain(r1); lv_obj_set_size(r1, LV_PCT(100), 58); lv_obj_set_flex_flow(r1, LV_FLEX_FLOW_ROW); lv_obj_set_flex_align(r1, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  int ready = 0; for (int i = 0; i < s->n_contracts; i++) if (s->contracts[i].state == RELAY_S_SUPPORTED) ready++;
-  snprintf(v, sizeof v, "%u", (unsigned)s->n_alert); stat_box(r1, v, "alerts");
-  snprintf(v, sizeof v, "%u", (unsigned)s->n_msg); stat_box(r1, v, "messages");
-  snprintf(v, sizeof v, "%d/%u", ready, (unsigned)s->n_contract); stat_box(r1, v, "checks ready");
-  /* emergency buttons: hold 1 s to send (accidental touches cannot trigger them) */
-  lv_obj_t *r2 = lv_obj_create(b); plain(r2); lv_obj_set_size(r2, LV_PCT(100), 84); lv_obj_set_flex_flow(r2, LV_FLEX_FLOW_ROW); lv_obj_set_flex_align(r2, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  big_btn(r2, "ALERT", "hold to send", C_DANGER, 1); big_btn(r2, "HELP", "hold to send", C_ATTENTION, 2);
-  { char t[72]; uint32_t c = C_MUTED;
-    if (s->n_sent) { const relay_ui_msg *m = &s->sent[0]; bool handed = m->state >= RELAY_OS_RELAY_ACKED && m->state != RELAY_OS_INCOMPLETE;
-      snprintf(t, sizeof t, "Last sent: %s - %s", m->kind == 'A' ? "alert" : "help request", handed ? "handed to a phone" : "waiting for a phone"); c = handed ? C_SUPPORTED : C_ATTENTION; }
-    else snprintf(t, sizeof t, "Hold a button for 1 second to send.");
-    label(b, t, &lv_font_montserrat_12, c); }
-  lv_obj_t *r3 = lv_obj_create(b); plain(r3); lv_obj_set_size(r3, LV_PCT(100), 48); lv_obj_set_flex_flow(r3, LV_FLEX_FLOW_ROW); lv_obj_set_flex_align(r3, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  small_btn(r3, "Sleep screen", C_RAISED, C_TEXT, sleep_cb, 0); small_btn(r3, "Details  " LV_SYMBOL_RIGHT, C_ACCENT, 0xFFFFFF, go_cb, SCR_MENU);
+  lv_obj_t *c1 = lv_label_create(ac); lv_label_set_text(c1, "LATEST EMERGENCY ALERT"); lv_obj_set_style_text_font(c1, &lv_font_montserrat_12, 0); lv_obj_set_style_text_color(c1, lv_color_hex(0xFFA4AA), 0); lv_obj_align(c1, LV_ALIGN_TOP_LEFT, 0, 0);
+  lv_obj_t *c2 = lv_label_create(ac); lv_label_set_text(c2, has_alert ? s->msgs[0].text : "No active emergency alert"); lv_obj_set_style_text_font(c2, &lv_font_montserrat_16, 0); lv_obj_set_style_text_color(c2, lv_color_white(), 0); lv_label_set_long_mode(c2, LV_LABEL_LONG_DOT); lv_obj_set_size(c2, LV_PCT(100), 42); lv_obj_align(c2, LV_ALIGN_TOP_LEFT, 0, 25);
+  lv_obj_t *verified = lv_label_create(ac); lv_label_set_text(verified, has_alert && s->msgs[0].official ? LV_SYMBOL_OK "  Verified authority" : "Waiting for verified broadcast"); lv_obj_set_style_text_font(verified, &lv_font_montserrat_12, 0); lv_obj_set_style_text_color(verified, lv_color_hex(has_alert && s->msgs[0].official ? 0x78EEA1 : 0xD9C1C4), 0); lv_obj_align(verified, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+  lv_obj_t *r1 = lv_obj_create(b); plain(r1); lv_obj_set_size(r1, LV_PCT(100), 108); lv_obj_set_flex_flow(r1, LV_FLEX_FLOW_ROW); lv_obj_set_flex_align(r1, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  home_tile(r1, 143, 108, 0xAD1E25, LV_SYMBOL_WARNING, "SOS", "Hold to send", hold_cb, LV_EVENT_LONG_PRESSED, 1);
+  home_tile(r1, 143, 108, 0x1D5A70, LV_SYMBOL_AUDIO, "Voice", "Hold to record", go_cb, LV_EVENT_LONG_PRESSED, SCR_VOICE);
+  lv_obj_t *r2 = lv_obj_create(b); plain(r2); lv_obj_set_size(r2, LV_PCT(100), 72); lv_obj_set_flex_flow(r2, LV_FLEX_FLOW_ROW); lv_obj_set_flex_align(r2, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  home_tile(r2, 143, 72, 0x272E38, LV_SYMBOL_ENVELOPE, "Messages", NULL, go_cb, LV_EVENT_CLICKED, SCR_MESSAGES);
+  home_tile(r2, 143, 72, 0x272E38, LV_SYMBOL_UPLOAD, "Send message", NULL, go_cb, LV_EVENT_CLICKED, SCR_COMPOSE);
+  lv_obj_t *foot = lv_obj_create(b); plain(foot); lv_obj_set_size(foot, LV_PCT(100), 64); lv_obj_set_style_border_width(foot, 1, 0); lv_obj_set_style_border_side(foot, LV_BORDER_SIDE_TOP, 0); lv_obj_set_style_border_color(foot, lv_color_hex(0x39414C), 0);
+  char seen[40], pending[40]; snprintf(seen, sizeof seen, "%u devices seen", (unsigned)s->n_members); snprintf(pending, sizeof pending, "%u updates pending", (unsigned)(s->n_sent ? 1 : 0));
+  lv_obj_t *sl = lv_label_create(foot); lv_label_set_text(sl, seen); lv_obj_set_style_text_font(sl, &lv_font_montserrat_12, 0); lv_obj_set_style_text_color(sl, lv_color_hex(0xCDD1D7), 0); lv_obj_align(sl, LV_ALIGN_TOP_LEFT, 0, 10);
+  lv_obj_t *pr = lv_label_create(foot); lv_label_set_text(pr, pending); lv_obj_set_style_text_font(pr, &lv_font_montserrat_12, 0); lv_obj_set_style_text_color(pr, lv_color_hex(0xCDD1D7), 0); lv_obj_align(pr, LV_ALIGN_TOP_RIGHT, 0, 10);
+  lv_obj_t *settings = lv_label_create(foot); lv_label_set_text(settings, LV_SYMBOL_SETTINGS); lv_obj_set_style_text_color(settings, lv_color_hex(0xAEB6C2), 0); lv_obj_align(settings, LV_ALIGN_BOTTOM_LEFT, 0, -2); lv_obj_add_flag(settings, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(settings, go_cb, LV_EVENT_CLICKED, (void *)(intptr_t)SCR_MENU);
+  lv_obj_t *moon = lv_label_create(foot); lv_label_set_text(moon, LV_SYMBOL_EYE_CLOSE); lv_obj_set_style_text_color(moon, lv_color_hex(0xAEB6C2), 0); lv_obj_align(moon, LV_ALIGN_BOTTOM_RIGHT, 0, -2); lv_obj_add_flag(moon, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(moon, sleep_cb, LV_EVENT_CLICKED, NULL);
 }
 static void scr_menu(const relay_status_t *s) {
   header(NULL, "Details", "Everything else this beacon knows", C_HERO_MUTED, true); lv_obj_t *b = body(0, 0); char t[48];
@@ -309,6 +300,46 @@ static void scr_messages(const relay_status_t *s) {
   if (s->n_msg > s->n_msgs) { char t[64]; snprintf(t, sizeof t, "Showing the newest %u of %u messages.", (unsigned)s->n_msgs, (unsigned)s->n_msg); label(b, t, &lv_font_montserrat_12, C_MUTED); }
   if (s->n_direct_other) { char t[96]; snprintf(t, sizeof t, "%u direct message%s for other devices %s carried but not shown here.", (unsigned)s->n_direct_other, s->n_direct_other == 1 ? "" : "s", s->n_direct_other == 1 ? "is" : "are"); label(b, t, &lv_font_montserrat_12, C_MUTED); }
 }
+static void voice_init_cb(lv_event_t *e) {
+  (void)e;
+  relay_audio_init();
+  s_have_prev = false;
+}
+static void scr_voice(const relay_status_t *s) {
+  (void)s;
+  bool ready = relay_audio_ready();
+  header(NULL, "Voice", ready ? "Microphone and speaker are ready" : "Audio is off until you enable it", ready ? C_HERO_SIGNAL : C_HERO_MUTED, true);
+  lv_obj_t *b = body(84, 0); lv_obj_t *g = group(b); lv_obj_set_style_pad_all(g, 16, 0); lv_obj_set_style_pad_row(g, 10, 0);
+  label(g, ready ? "Audio ready" : "Enable audio", &lv_font_montserrat_20, ready ? C_SUPPORTED : C_TEXT);
+  label(g, ready ? "The ES8311 is open at 8 kHz. Signed voice transport and review/send controls are not enabled yet."
+                 : "This starts the microphone, speaker and amplifier after touch has initialized. Text emergency functions remain available if audio fails.",
+        &lv_font_montserrat_14, C_TEXT2);
+  if (!ready) {
+    lv_obj_t *btn = lv_button_create(b); lv_obj_set_size(btn, LV_PCT(100), 52); lv_obj_set_style_bg_color(btn, lv_color_hex(C_ACCENT), 0);
+    lv_obj_add_event_cb(btn, voice_init_cb, LV_EVENT_CLICKED, NULL); lv_obj_t *l = lv_label_create(btn); lv_label_set_text(l, "Enable microphone + speaker"); lv_obj_center(l);
+  }
+  label(b, "Voice clips are not marked sent until the signed clip container, chunking and receiver verification are complete.", &lv_font_montserrat_12, C_MUTED);
+}
+static lv_obj_t *s_compose_text;
+static void compose_send_cb(lv_event_t *e) {
+  (void)e;
+  const char *t = s_compose_text ? lv_textarea_get_text(s_compose_text) : NULL;
+  if (!t || !t[0] || !relay_gatt_post_text(t)) return;
+  s_scr = SCR_SENT; s_have_prev = false;
+}
+static void compose_cancel_cb(lv_event_t *e) { (void)e; s_scr = SCR_HOME; s_have_prev = false; }
+static void scr_compose(const relay_status_t *s) {
+  (void)s;
+  header(NULL, "Send message", "Signed and addressed to known responders", C_HERO_MUTED, true);
+  lv_obj_t *b = body(84, 0); lv_obj_set_style_pad_top(b, 8, 0); lv_obj_set_style_pad_row(b, 8, 0);
+  s_compose_text = lv_textarea_create(b); lv_obj_set_size(s_compose_text, LV_PCT(100), 72); lv_textarea_set_max_length(s_compose_text, 150);
+  lv_textarea_set_placeholder_text(s_compose_text, "Describe what you need..."); lv_textarea_set_one_line(s_compose_text, false);
+  lv_obj_t *send = lv_button_create(b); lv_obj_set_size(send, LV_PCT(100), 46); lv_obj_set_style_bg_color(send, lv_color_hex(C_ACCENT), 0);
+  lv_obj_add_event_cb(send, compose_send_cb, LV_EVENT_CLICKED, NULL); lv_obj_t *sl = lv_label_create(send); lv_label_set_text(sl, LV_SYMBOL_UPLOAD "  Sign and queue"); lv_obj_center(sl);
+  lv_obj_t *kb = lv_keyboard_create(b); lv_obj_set_size(kb, LV_PCT(100), 205); lv_keyboard_set_textarea(kb, s_compose_text);
+  lv_obj_add_event_cb(kb, compose_send_cb, LV_EVENT_READY, NULL); lv_obj_add_event_cb(kb, compose_cancel_cb, LV_EVENT_CANCEL, NULL);
+  lv_obj_scroll_to_view(s_compose_text, LV_ANIM_OFF);
+}
 static void scr_link(const relay_status_t *s) {
   char sub[64]; snprintf(sub, sizeof sub, "%s", s->connected ? session_title(s->session_state) : s->advertising ? "Ready. Waiting for a phone to connect." : "Not visible to phones");
   header(NULL, "Connection", sub, s->connected ? C_HERO_SIGNAL : C_HERO_MUTED, true); lv_obj_t *b = body(84, 0);
@@ -344,8 +375,17 @@ static void scr_device(const relay_status_t *s) {
   snprintf(t, sizeof t, "%u KB free", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024)); { char n2[48]; snprintf(n2, sizeof n2, "Lowest since boot: %u KB", (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024)); kv(g, "Fast memory", t, C_TEXT, n2, false); }
   snprintf(t, sizeof t, "%.1f of %.0f MB free", heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1048576.0, heap_caps_get_total_size(MALLOC_CAP_SPIRAM) / 1048576.0); kv(g, "Extra memory", t, C_TEXT, NULL, false);
   snprintf(t, sizeof t, "%u MB", (unsigned)(fl / 1048576)); kv(g, "Flash", t, C_TEXT, NULL, false);
+  uint16_t battery_mv = 0; uint8_t battery_pct = 0;
+  if (relay_battery_read(&battery_mv, &battery_pct)) { snprintf(t, sizeof t, "%u%% (%.2f V)", (unsigned)battery_pct, battery_mv / 1000.0); kv(g, "Battery", t, battery_pct < 15 ? C_DANGER : C_TEXT, "Approximate Li-poly charge from calibrated voltage.", false); }
+  else kv(g, "Battery", "Not detected", C_MUTED, "Connect a 3.7 V battery to show charge.", false);
+  bool mic_active = relay_audio_mic_active();
+  kv(g, "Audio", mic_active ? "MICROPHONE IN USE" : s->audio_ready ? "Microphone + speaker ready" : "Unavailable", mic_active ? C_DANGER : s->audio_ready ? C_SUPPORTED : C_ATTENTION,
+     mic_active ? "Audio capture is active now." : s->audio_ready ? "ES8311 codec opened at 8 kHz." : "Text alerts and help still work.", false);
   unsigned pct = s->log_cap ? (unsigned)((uint64_t)s->log_used * 100 / s->log_cap) : 0;
-  snprintf(t, sizeof t, "%u of %u items", (unsigned)s->objects, (unsigned)RELAY_STORE_MAX_OBJECTS); { char n3[96]; snprintf(n3, sizeof n3, "%u%% full (%u of %u KB). Old items cannot be cleared yet.", pct, (unsigned)(s->log_used / 1024), (unsigned)(s->log_cap / 1024)); kv(g, "Storage", t, pct >= 90 ? C_ATTENTION : C_TEXT, n3, false); }
+  snprintf(t, sizeof t, "%u of %u items", (unsigned)s->objects, (unsigned)RELAY_STORE_MAX_OBJECTS); { char n3[112];
+    if (s->compactions) snprintf(n3, sizeof n3, "%u%% full (%u/%u KB). Cleanup reclaimed %u KB this boot.", pct, (unsigned)(s->log_used / 1024), (unsigned)(s->log_cap / 1024), (unsigned)((s->compacted_from - s->compacted_to) / 1024));
+    else snprintf(n3, sizeof n3, "%u%% full (%u/%u KB). Automatic crash-safe cleanup is enabled.", pct, (unsigned)(s->log_used / 1024), (unsigned)(s->log_cap / 1024));
+    kv(g, "Storage", t, pct >= 80 ? C_ATTENTION : C_TEXT, n3, false); }
   const esp_app_desc_t *d = esp_app_get_description(); snprintf(t, sizeof t, "%.20s", d->version); { char n4[48]; snprintf(n4, sizeof n4, "Built %.11s", d->date); kv(g, "Firmware", t, C_TEXT, n4, false); }
   kv(g, "Status", health_name(s->health), s->health == RELAY_IS_READY ? C_SUPPORTED : C_DANGER, NULL, true);
 }
@@ -376,15 +416,20 @@ static void render(const relay_status_t *s) {
   if (s_body && s_prev_scr == s_scr) keep = (int16_t)lv_obj_get_scroll_y(s_body);
   s_body = NULL;
   lv_obj_clean(s_root);
-  switch (s_scr) { case SCR_SENT: scr_sent(s); break; case SCR_MENU: scr_menu(s); break; case SCR_MESSAGES: scr_messages(s); break; case SCR_MISSIONS: scr_missions(s); break; case SCR_LINK: scr_link(s); break; case SCR_DEVICE: scr_device(s); break; case SCR_WORKSPACE: scr_workspace(s); break; default: scr_home(s); }
+  switch (s_scr) { case SCR_SENT: scr_sent(s); break; case SCR_MENU: scr_menu(s); break; case SCR_MESSAGES: scr_messages(s); break;
+    case SCR_VOICE: scr_voice(s); break; case SCR_COMPOSE: scr_compose(s); break; case SCR_MISSIONS: scr_missions(s); break;
+    case SCR_LINK: scr_link(s); break; case SCR_DEVICE: scr_device(s); break; case SCR_WORKSPACE: scr_workspace(s); break; default: scr_home(s); }
   if (keep > 0 && s_body) lv_obj_scroll_to_y(s_body, keep, LV_ANIM_OFF);
   s_prev_scr = s_scr; s_last_render_us = esp_timer_get_time();
 }
 static void refresh_cb(lv_timer_t *t) {
   relay_status_t s; relay_status_get(&s);
+  static bool mic_seen;
+  bool mic_now = relay_audio_mic_active(), mic_changed = mic_now != mic_seen; mic_seen = mic_now;
   bool changed = !s_have_prev || memcmp(&s, &s_prev, sizeof s);
-  bool live = (s_scr == SCR_DEVICE || s_scr == SCR_LINK) && (esp_timer_get_time() - s_last_render_us) >= 2000000;   /* uptime, memory, temperature, ages */
-  if (!changed && !live) return;
+  bool live = (s_scr == SCR_HOME || s_scr == SCR_DEVICE || s_scr == SCR_LINK || s_scr == SCR_VOICE) &&
+              (esp_timer_get_time() - s_last_render_us) >= 2000000;   /* battery, uptime, memory, temperature, ages */
+  if (!changed && !live && !mic_changed) return;
   lv_indev_t *in = lv_indev_get_next(NULL); if (in && lv_indev_get_state(in) == LV_INDEV_STATE_PRESSED) return;   /* never rebuild under a finger (it would cancel a hold-to-send) */
   s_prev = s; s_have_prev = true; render(&s);
 }

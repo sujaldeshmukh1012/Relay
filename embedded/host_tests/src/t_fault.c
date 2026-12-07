@@ -141,4 +141,72 @@ static void t_node_accept_faults(void) {
   tnode_message(&n, "c", o3); const relay_obj_info *e3 = relay_store_find(&n.node.store, o3); CHECK(C, e3 && e3->seq > last, "origin sequence never reused after reset (resumed at %llu > %llu)", e3 ? (unsigned long long)e3->seq : 0ull, (unsigned long long)last);
   tnode_close(&n);
 }
-int run_fault(void) { t_commit_boundaries(); t_discard_tail(); t_corruption(); t_kv_atomic(); t_identity_init(); t_partial(); t_capacity(); t_dedupe_seq(); t_node_accept_faults(); return g_fail[C]; }
+
+/* In-memory dual-bank device for compaction invariants. The active bank stays readable until compact_commit.
+ * A failed copy or commit therefore models power loss without relying on filesystem rename semantics. */
+#define DB_CAP 32768u
+typedef struct dual_mem dual_mem;
+typedef struct { dual_mem *owner; int bank; } dual_bank;
+struct dual_mem {
+  uint8_t bytes[2][DB_CAP]; bool committed[2]; uint32_t generation[2]; int active;
+  int fail_write, writes; bool fail_commit; dual_bank bank[2];
+};
+static dual_mem s_db;
+static int db_read(void *u, uint32_t off, void *buf, size_t n) { dual_bank *b = u; if (off + n > DB_CAP) return RELAY_L_FAULT; memcpy(buf, b->owner->bytes[b->bank] + off, n); return 0; }
+static int db_write(void *u, uint32_t off, const void *buf, size_t n) {
+  dual_bank *b = u; dual_mem *d = b->owner; if (off + n > DB_CAP) return RELAY_L_FAULT;
+  if (d->fail_write >= 0 && d->writes++ == d->fail_write) return RELAY_L_FAULT;
+  memcpy(d->bytes[b->bank] + off, buf, n); return 0;
+}
+static uint32_t db_trim(void *u, uint32_t off) { dual_bank *b = u; if (off < DB_CAP) memset(b->owner->bytes[b->bank] + off, 0xFF, DB_CAP - off); return off; }
+static void db_dev(dual_bank *b, relay_logdev *out);
+static int db_begin(void *u, relay_logdev *out) {
+  dual_bank *a = u; dual_mem *d = a->owner; int n = 1 - a->bank;
+  memset(d->bytes[n], 0xFF, DB_CAP); d->committed[n] = false; d->generation[n] = d->generation[a->bank] + 1; d->writes = 0;
+  db_dev(&d->bank[n], out); return 0;
+}
+static int db_commit(void *u, relay_logdev *out) {
+  (void)u; dual_bank *b = out->u; dual_mem *d = b->owner; if (d->fail_commit) return RELAY_L_FAULT;
+  d->committed[b->bank] = true; d->active = b->bank; return 0;
+}
+static void db_abort(void *u, relay_logdev *out) { (void)u; (void)out; }
+static void db_dev(dual_bank *b, relay_logdev *out) {
+  memset(out, 0, sizeof *out); out->read = db_read; out->write = db_write; out->trim = db_trim; out->capacity = DB_CAP; out->u = b;
+  out->compact_begin = db_begin; out->compact_commit = db_commit; out->compact_abort = db_abort;
+}
+static void db_init(void) {
+  memset(&s_db, 0, sizeof s_db); memset(s_db.bytes, 0xFF, sizeof s_db.bytes); s_db.active = 0; s_db.committed[0] = true; s_db.generation[0] = 1; s_db.fail_write = -1;
+  for (int i = 0; i < 2; i++) { s_db.bank[i].owner = &s_db; s_db.bank[i].bank = i; }
+}
+static void db_reopen(relay_store *s) {
+  int a = -1; for (int i = 0; i < 2; i++) if (s_db.committed[i] && (a < 0 || s_db.generation[i] > s_db.generation[a])) a = i;
+  s_db.active = a; s_db.fail_write = -1; s_db.fail_commit = false; relay_logdev d; db_dev(&s_db.bank[a], &d); relay_store_open(s, &d);
+}
+static void db_seed(relay_store *s, uint8_t keep_oid[32], uint8_t keep_rec[300], uint8_t state_oid[32], uint8_t state_rec[220]) {
+  db_init(); relay_logdev d; db_dev(&s_db.bank[0], &d); relay_store_open(s, &d); uint8_t org[32] = {0x44}, drop_oid[32], drop_rec[180];
+  uint8_t oldv[32], newv[32]; memset(oldv, 0x11, sizeof oldv); memset(newv, 0x22, sizeof newv); relay_kv_set(s, "trust", oldv, sizeof oldv); relay_kv_set(s, "trust", newv, sizeof newv);
+  mk_obj(keep_oid, keep_rec, 300, 71); relay_obj_meta a = meta(keep_oid, RELAY_MT_MISSION_CONTRACT, 1, org); a.protected_ = true; relay_store_commit_object(s, &a, keep_rec, 300);
+  mk_obj(state_oid, state_rec, 220, 72); relay_obj_meta b = meta(state_oid, RELAY_MT_MESSAGE, 2, org); relay_store_commit_object(s, &b, state_rec, 220); relay_store_set_state(s, state_oid, RELAY_OS_RELAY_ACKED);
+  mk_obj(drop_oid, drop_rec, 180, 73); relay_obj_meta c = meta(drop_oid, RELAY_MT_MESSAGE, 3, org); relay_store_commit_object(s, &c, drop_rec, 180); relay_store_set_state(s, drop_oid, RELAY_OS_DEST_ACKED); uint8_t ev[32]; relay_store_evict_one(s, ev);
+}
+static bool db_verify(relay_store *s, const uint8_t keep_oid[32], const uint8_t keep_rec[300], const uint8_t state_oid[32], const uint8_t state_rec[220]) {
+  uint8_t out[400], kv[32]; size_t n = 0, kn = 0; const relay_obj_info *e = relay_store_find(s, state_oid);
+  return s->nidx == 2 && relay_store_find(s, keep_oid) && e && e->state == RELAY_OS_RELAY_ACKED &&
+         relay_store_read(s, keep_oid, out, sizeof out, &n) == 0 && n == 300 && !memcmp(out, keep_rec, n) &&
+         relay_store_read(s, state_oid, out, sizeof out, &n) == 0 && n == 220 && !memcmp(out, state_rec, n) &&
+         relay_kv_get(s, "trust", kv, sizeof kv, &kn) == 0 && kn == 32 && kv[0] == 0x22;
+}
+static void t_compaction(void) {
+  relay_store s; uint8_t ko[32], kr[300], so[32], sr[220]; db_seed(&s, ko, kr, so, sr); uint32_t before = s.wp;
+  int rc = relay_store_compact(&s); bool live = rc == 0 && s.compactions == 1 && s.wp < before && db_verify(&s, ko, kr, so, sr);
+  db_reopen(&s); CHECK(C, live && db_verify(&s, ko, kr, so, sr), "dual-bank compaction keeps latest KV, live objects, bytes and current states; tombstones/history removed (%u -> %u bytes)", before, s.wp);
+
+  int bad = 0, tested = 0;
+  for (int k = 0; k < 8; k++) {
+    db_seed(&s, ko, kr, so, sr); s_db.fail_write = k; rc = relay_store_compact(&s); if (rc == 0) continue; tested++; db_reopen(&s); if (!db_verify(&s, ko, kr, so, sr) || s_db.active != 0) bad++;
+  }
+  db_seed(&s, ko, kr, so, sr); s_db.fail_commit = true; rc = relay_store_compact(&s); tested++; db_reopen(&s); if (rc == 0 || !db_verify(&s, ko, kr, so, sr) || s_db.active != 0) bad++;
+  CHECK(C, tested > 4 && bad == 0, "compaction power loss before atomic bank commit always recovers the complete old bank (%d injected failures)", tested);
+}
+
+int run_fault(void) { t_commit_boundaries(); t_discard_tail(); t_corruption(); t_kv_atomic(); t_identity_init(); t_partial(); t_capacity(); t_dedupe_seq(); t_node_accept_faults(); t_compaction(); return g_fail[C]; }

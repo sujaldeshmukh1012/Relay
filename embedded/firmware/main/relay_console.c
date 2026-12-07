@@ -9,6 +9,7 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "esp_heap_caps.h"
 #include "sdkconfig.h"
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
 #include "driver/usb_serial_jtag.h"
@@ -42,6 +43,43 @@ static void provision(const char *hex) {
   int rc = relay_node_provision(s_n, ws, ak, akn, cred, cn, pe, we);
   printf("relay-provision %s %d\n", rc == 0 ? "OK" : "ERR", rc);
 }
+static void audio_test(void) {
+  if (!relay_audio_ready() && !relay_audio_init()) { printf("relay-audio-test ERR unavailable\n"); return; }
+  int16_t *audio = heap_caps_malloc(8000 * sizeof *audio, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!audio) { printf("relay-audio-test ERR no-memory\n"); return; }
+  printf("relay-audio-test RECORDING 1s\n");
+  size_t captured = 0, played = 0;
+  int rc = relay_audio_capture(audio, 8000, 1500, &captured);
+  if (rc != 0 || captured != 8000) { printf("relay-audio-test ERR capture %d %u\n", rc, (unsigned)captured); free(audio); return; }
+  uint32_t peak = 0; uint64_t sum_abs = 0;
+  for (size_t i = 0; i < captured; i++) {
+    int32_t v = audio[i]; uint32_t a = (uint32_t)(v < 0 ? -v : v);
+    if (a > peak) peak = a;
+    sum_abs += a;
+  }
+  printf("relay-audio-test CAPTURED peak=%u mean_abs=%u PLAYING\n", (unsigned)peak, (unsigned)(sum_abs / captured));
+  rc = relay_audio_play(audio, captured, 1500, &played);
+  printf("relay-audio-test %s %d captured=%u played=%u%s\n", rc == 0 ? "OK" : "ERR", rc,
+         (unsigned)captured, (unsigned)played, peak >= 32760 ? " CLIPPING" : "");
+  free(audio);
+}
+static void audio_status(void) {
+  printf("relay-audio-status ready=%u mic=%u\n", relay_audio_ready() ? 1U : 0U,
+         relay_audio_mic_active() ? 1U : 0U);
+}
+static void battery_status(void) {
+  uint16_t millivolts = 0;
+  uint8_t percent = 0;
+  if (relay_battery_read(&millivolts, &percent))
+    printf("relay-battery OK mv=%u percent=%u approximate=1\n", (unsigned)millivolts, (unsigned)percent);
+  else
+    printf("relay-battery NONE\n");
+}
+static void touch_status(void) {
+  uint32_t reads = 0, errors = 0; int x = 0, y = 0;
+  bool present = relay_display_touch_status(&reads, &errors, &x, &y);
+  printf("relay-touch %s reads=%u errors=%u last=%d,%d\n", present ? "OK" : "ERR", (unsigned)reads, (unsigned)errors, x, y);
+}
 static void console_task(void *a) {
   /* The default UART stdin path polls the 128-byte hardware FIFO and drops long lines (the provision blob is ~1 KB), so use the driver with a real RX buffer. */
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
@@ -63,6 +101,10 @@ static void console_task(void *a) {
         line[n] = 0;
         if (!strncmp(line, "relay-provision ", 16)) provision(line + 16);
         else if (!strncmp(line, "relay-identity", 14)) print_identity();
+        else if (!strcmp(line, "relay-audio-test")) audio_test();
+        else if (!strcmp(line, "relay-audio-status")) audio_status();
+        else if (!strcmp(line, "relay-battery")) battery_status();
+        else if (!strcmp(line, "relay-touch")) touch_status();
       }
       n = 0;
     } else if (n < sizeof line - 1) line[n++] = (char)c;

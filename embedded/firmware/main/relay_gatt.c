@@ -40,12 +40,13 @@ static uint32_t s_adv_window = UINT32_MAX; static uint32_t s_seen_stored;
 
 static void post_item(int type) { item_t t; memset(&t, 0, 4); t.type = (uint8_t)type; if (s_q) xQueueSend(s_q, &t, 0); }
 /* Sign and store a message authored by this board (RELAY Lite format "RL1|kind|epoch|text"; the board has no clock so epoch is 0). */
-static void send_message(int kind) {
+static void send_message(int kind, const char *custom) {
   static uint8_t rec[RELAY_MAX_OBJECT_RECORD]; uint8_t pay[320], oid[32], aud[8][32]; size_t rn = 0, na = 0; char text[200], id[9];
   for (int i = 0; i < 4; i++) sprintf(id + 2 * i, "%02X", s_node->id.id[i]);
   if (kind == 1) snprintf(text, sizeof text, "RL1|A|0|Alert from beacon %s: please check on people near it.", id);
   else {
-    snprintf(text, sizeof text, "RL1|H|0|need=rescue;people=1;note=Help requested from beacon %s", id);
+    if (kind == 3 && custom && custom[0]) snprintf(text, sizeof text, "RL1|D|0|%s", custom);
+    else snprintf(text, sizeof text, "RL1|H|0|need=rescue;people=1;note=Help requested from beacon %s", id);
     if (memcmp(s_node->trust.auth_id, s_node->id.id, 32)) memcpy(aud[na++], s_node->trust.auth_id, 32);
     for (int i = 0; i < RELAY_MAX_MEMBERS && na < 8; i++) if (s_node->trust.mem[i].used && (s_node->trust.mem[i].roles & 0x08) && memcmp(s_node->trust.mem[i].id, s_node->id.id, 32) && memcmp(s_node->trust.mem[i].id, s_node->trust.auth_id, 32)) memcpy(aud[na++], s_node->trust.mem[i].id, 32);
     if (!na) { ESP_LOGW(TAG, "no admin known yet: help request not sent"); return; }
@@ -56,6 +57,12 @@ static void send_message(int kind) {
   ESP_LOGW(TAG, "board message kind=%d rc=%d (%s) to %u admin(s)", kind, rc, rc ? relay_err_name(rc) : "ok", (unsigned)na);
 }
 void relay_gatt_post_send(int kind) { item_t t; memset(&t, 0, 4); t.type = IT_SEND; t.ch = (uint8_t)kind; if (s_q) xQueueSend(s_q, &t, 0); }
+bool relay_gatt_post_text(const char *text) {
+  if (!s_q || !text || !text[0]) return false;
+  item_t t; memset(&t, 0, sizeof t); t.type = IT_SEND; t.ch = 3;
+  size_t n = strnlen(text, 180); memcpy(t.d, text, n); t.d[n] = 0; t.len = (uint16_t)n;
+  return xQueueSend(s_q, &t, 0) == pdTRUE;
+}
 static uint64_t mono_s(void) { return (uint64_t)(esp_timer_get_time() / 1000000); }
 bool relay_gatt_connected(void) { return s_conn != BLE_HS_CONN_HANDLE_NONE; }
 
@@ -140,7 +147,7 @@ static void relay_worker(void *arg) {
         if (demo_contract_step(s_node)) post_item(IT_EVAL_STEP);   /* one contract per item so BLE items interleave */
 #endif
         break;
-      case IT_SEND: send_message(it.ch); break;
+      case IT_SEND: send_message(it.ch, it.len ? (const char *)it.d : NULL); break;
       case IT_TEST: { uint8_t d[20] = { 0 }; ESP_LOGI(TAG, "DEBUG indicate test"); emit_cb(NULL, RELAY_CH_CONTROL, d, sizeof d); break; }
       case IT_DISCONNECT: relay_session_disconnect(&s_link.sess);                                 /* partial transfers stay in the log */
 #if CONFIG_RELAY_DEMO_CONTRACT_HOOK

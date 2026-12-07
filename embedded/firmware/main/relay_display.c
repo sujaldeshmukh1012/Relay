@@ -26,8 +26,6 @@
 #define PIN_SCK 12
 #define PIN_MOSI 11
 #define PIN_BL 45
-#define PIN_TP_SDA 16
-#define PIN_TP_SCL 15
 #define PIN_TP_RST 18
 #define LCD_W 320
 #define LCD_H 480
@@ -35,12 +33,14 @@
 #define TOUCH_SWAP_XY 0
 #define TOUCH_FLIP_X 0
 #define TOUCH_FLIP_Y 0
-#define BUF_LINES 20
+#define BUF_LINES 10
 
 static const char *TAG = "relay_display";
 static esp_lcd_panel_io_handle_t s_io;
 static i2c_master_dev_handle_t s_tp;
 static lv_display_t *s_disp;
+static volatile uint32_t s_touch_reads, s_touch_errors;
+static volatile int s_touch_x, s_touch_y;
 
 void relay_ui_start(void);   /* relay_ui.c, called from the LVGL task */
 
@@ -90,7 +90,9 @@ static void flush_cb(lv_display_t *d, const lv_area_t *a, uint8_t *px) {
 static void touch_read_cb(lv_indev_t *i, lv_indev_data_t *data) {
   static int down_n, up_n, fx, fy, lx, ly; static bool pressed;
   uint8_t reg = 0x02, b[5]; bool raw = false; int x = 0, y = 0;
-  if (s_tp && i2c_master_transmit_receive(s_tp, &reg, 1, b, sizeof b, 20) == ESP_OK && ((b[0] & 0x0F) == 1 || (b[0] & 0x0F) == 2)) {   /* first point is used; a large finger can report 2 */
+  esp_err_t touch_rc = s_tp ? i2c_master_transmit_receive(s_tp, &reg, 1, b, sizeof b, 20) : ESP_ERR_INVALID_STATE;
+  s_touch_reads++; if (touch_rc != ESP_OK) s_touch_errors++;
+  if (touch_rc == ESP_OK && ((b[0] & 0x0F) == 1 || (b[0] & 0x0F) == 2)) {   /* first point is used; a large finger can report 2 */
     x = ((b[1] & 0x0F) << 8) | b[2]; y = ((b[3] & 0x0F) << 8) | b[4]; raw = true;
 #if TOUCH_SWAP_XY
     { int t = x; x = y; y = t; }
@@ -105,6 +107,7 @@ static void touch_read_cb(lv_indev_t *i, lv_indev_data_t *data) {
     if (x >= LCD_W) { x = LCD_W - 1; }
     if (y < 0) { y = 0; }
     if (y >= LCD_H) { y = LCD_H - 1; }
+    s_touch_x = x; s_touch_y = y;
   }
   if (raw) {
     up_n = 0;
@@ -130,6 +133,13 @@ static void display_wake(void) {
 }
 void relay_display_wake(void) { display_wake(); }
 bool relay_display_sleeping(void) { return s_sleeping; }
+bool relay_display_touch_status(uint32_t *reads, uint32_t *errors, int *x, int *y) {
+  if (reads) *reads = s_touch_reads;
+  if (errors) *errors = s_touch_errors;
+  if (x) *x = s_touch_x;
+  if (y) *y = s_touch_y;
+  return s_tp != NULL;
+}
 
 static void display_task(void *arg) {
   /* backlight on */
@@ -143,26 +153,34 @@ static void display_task(void *arg) {
   st7796_init();
   bl_set(100);
   /* touch (optional: UI still draws if it is absent) */
-  i2c_master_bus_handle_t bus_i2c; i2c_master_bus_config_t ic = { .i2c_port = I2C_NUM_0, .sda_io_num = PIN_TP_SDA, .scl_io_num = PIN_TP_SCL,
-    .clk_source = I2C_CLK_SRC_DEFAULT, .glitch_ignore_cnt = 7, .flags.enable_internal_pullup = true };
+  i2c_master_bus_handle_t bus_i2c;
   gpio_config_t rst = { .pin_bit_mask = 1ULL << PIN_TP_RST, .mode = GPIO_MODE_OUTPUT }; gpio_config(&rst);
   gpio_set_level(PIN_TP_RST, 0); vTaskDelay(pdMS_TO_TICKS(10)); gpio_set_level(PIN_TP_RST, 1); vTaskDelay(pdMS_TO_TICKS(120));
-  if (i2c_new_master_bus(&ic, &bus_i2c) == ESP_OK) {
+  if (relay_board_i2c_get(&bus_i2c) == ESP_OK) {
     i2c_device_config_t dc = { .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = 0x38, .scl_speed_hz = 400000 };
     if (i2c_master_bus_add_device(bus_i2c, &dc, &s_tp) != ESP_OK) { s_tp = NULL; ESP_LOGW(TAG, "touch device add failed"); }
+    else {
+      uint8_t reg = 0xA8, vendor = 0;
+      esp_err_t trc = i2c_master_transmit_receive(s_tp, &reg, 1, &vendor, 1, 50);
+      if (trc == ESP_OK) ESP_LOGI(TAG, "touch controller responded (vendor=0x%02x)", vendor);
+      else { ESP_LOGE(TAG, "touch controller did not respond: %s", esp_err_to_name(trc)); i2c_master_bus_rm_device(s_tp); s_tp = NULL; }
+    }
   } else ESP_LOGW(TAG, "touch bus init failed");
   /* LVGL */
   lv_init(); lv_tick_set_cb(tick_cb);
   s_disp = lv_display_create(LCD_W, LCD_H);
   size_t bsz = LCD_W * BUF_LINES * 2;
-  void *b1 = heap_caps_malloc(bsz, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL), *b2 = heap_caps_malloc(bsz, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
-  if (!b1 || !b2) { ESP_LOGE(TAG, "draw buffer alloc failed"); vTaskDelete(NULL); }
-  lv_display_set_buffers(s_disp, b1, b2, bsz, LV_DISPLAY_RENDER_MODE_PARTIAL);
+  void *b1 = heap_caps_malloc(bsz, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+  if (!b1) { ESP_LOGE(TAG, "draw buffer alloc failed (need=%u largest=%u)", (unsigned)bsz,
+                      (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)); vTaskDelete(NULL); }
+  lv_display_set_buffers(s_disp, b1, NULL, bsz, LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_color_format(s_disp, LV_COLOR_FORMAT_RGB565);
   lv_display_set_flush_cb(s_disp, flush_cb);
   const esp_lcd_panel_io_callbacks_t cbs = { .on_color_trans_done = color_done };
   esp_lcd_panel_io_register_event_callbacks(s_io, &cbs, s_disp);
-  lv_indev_t *ind = lv_indev_create(); lv_indev_set_type(ind, LV_INDEV_TYPE_POINTER); lv_indev_set_read_cb(ind, touch_read_cb); lv_indev_set_scroll_limit(ind, 12);
+  lv_indev_t *ind = lv_indev_create(); lv_indev_set_type(ind, LV_INDEV_TYPE_POINTER); lv_indev_set_display(ind, s_disp);
+  lv_indev_set_read_cb(ind, touch_read_cb); lv_indev_set_scroll_limit(ind, 12);
+  lv_indev_set_mode(ind, LV_INDEV_MODE_EVENT); /* this port polls explicitly in the display loop */
   relay_ui_start();
   ESP_LOGI(TAG, "display up (touch %s)", s_tp ? "present" : "absent");
   for (;;) {
@@ -173,6 +191,7 @@ static void display_task(void *arg) {
     }
     if (st.n_alert > s_alert_seen) { s_alert_seen = st.n_alert; display_wake(); }   /* a new alert lights the screen */
     s_alert_seen = st.n_alert;
+    lv_indev_read(ind);
     uint32_t idle = lv_display_get_inactive_time(s_disp);
     if (idle > SLEEP_AFTER_MS) { relay_display_sleep(); continue; }
     if (idle > DIM_AFTER_MS && !s_dimmed) { s_dimmed = true; bl_set(15); }
@@ -183,4 +202,11 @@ static void display_task(void *arg) {
 void relay_display_start(void) { xTaskCreate(display_task, "relay_display", 8192, NULL, 2, NULL); }
 #else
 void relay_display_start(void) {}
+bool relay_display_touch_status(uint32_t *reads, uint32_t *errors, int *x, int *y) {
+  if (reads) *reads = 0;
+  if (errors) *errors = 0;
+  if (x) *x = 0;
+  if (y) *y = 0;
+  return false;
+}
 #endif
