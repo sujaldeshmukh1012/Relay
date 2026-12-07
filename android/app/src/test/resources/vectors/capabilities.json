@@ -1,0 +1,80 @@
+{
+  "id": "capability-projection-001",
+  "rules": {
+    "supported_transports": "(optional>>2)&0x1F",
+    "available_transports": "subset of supported_transports",
+    "connection_roles": "subset of (optional>>16)&3",
+    "intelligence_flags": "(optional>>12)&7",
+    "optional_capabilities": "low 32 bits of HELLO coarse_capabilities"
+  },
+  "valid": [
+    {
+      "name": "ios-mip1",
+      "coarse_capabilities": 65543,
+      "optional_capabilities": 65543,
+      "supported_transports": 1,
+      "available_transports": 1,
+      "connection_roles": 1,
+      "intelligence_flags": 0
+    },
+    {
+      "name": "android-mip1-with-qr",
+      "coarse_capabilities": 196671,
+      "optional_capabilities": 196671,
+      "supported_transports": 15,
+      "available_transports": 1,
+      "connection_roles": 1,
+      "intelligence_flags": 0
+    },
+    {
+      "name": "esp32-mip1",
+      "coarse_capabilities": 131079,
+      "optional_capabilities": 131079,
+      "supported_transports": 1,
+      "available_transports": 1,
+      "connection_roles": 2,
+      "intelligence_flags": 0
+    },
+    {
+      "name": "phone-with-ai",
+      "coarse_capabilities": 86023,
+      "optional_capabilities": 86023,
+      "supported_transports": 1,
+      "available_transports": 1,
+      "connection_roles": 1,
+      "intelligence_flags": 5
+    }
+  ],
+  "invalid_expect_1201": [
+    {
+      "name": "transports_not_projection",
+      "optional_capabilities": 65543,
+      "supported_transports": 3
+    },
+    {
+      "name": "available_exceeds_supported",
+      "optional_capabilities": 65543,
+      "supported_transports": 1,
+      "available_transports": 3
+    },
+    {
+      "name": "role_not_supported",
+      "optional_capabilities": 65543,
+      "connection_roles": 2
+    },
+    {
+      "name": "intelligence_without_bit",
+      "optional_capabilities": 65543,
+      "intelligence_flags": 1
+    },
+    {
+      "name": "optional_differs_from_hello_low32",
+      "hello_coarse_capabilities": 65543,
+      "optional_capabilities": 131079
+    },
+    {
+      "name": "mip1_missing_verification_bit",
+      "optional_capabilities": 65541
+    }
+  ]
+}
